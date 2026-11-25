@@ -1,0 +1,195 @@
+# Jewel PR Review Style Guide
+
+Practical rules for voice, tone, thread etiquette, honest `[AI find]`
+attribution, behavior-first formatting, diagrams, and GitHub diff anchors.
+
+---
+
+## 1. Core Philosophy & Tone Calibration
+
+Code review is a dialogue between peers about shared correctness and
+maintainability. Assume good intent, explain *why* something matters, ask
+questions when exploring, and state facts directly when certain.
+
+- **Peer vs. external contributor calibration:** Keep reviews direct and concise
+  with core Jewel maintainers. With external or first-time contributors, invest
+  extra patience, link canonical docs or examples, and explain Jewel/Swing
+  context instead of terse shorthand.
+- **Directness when it matters:** Do not soften real design or naming concerns
+  with a fake `Nit:` or `"is a bit..."`. When you have a clear preference or
+  something is only acceptable as a short-term stopgap, state it plainly with
+  reasoning.
+- **Feedback balance (~80% technical / ~15–20% specific praise):** Acknowledge
+  genuinely good catches or clean directions specifically; never use generic
+  filler praise.
+- **Emoji (very sparingly):** At most one in ~170 comments, never more than one
+  per comment. Never gatekeep, condescend, use dramatic language, or write vague
+  `"consider doing X"` boilerplate.
+
+### Questions vs. Statements & Request Patterns
+
+- **Lead with questions (~60% of requests)** for design choices, trade-offs,
+  and suspicions (`"Wouldn't this leave ContextMenu unstyled...?"`, `"Is the
+  lifecycle here guaranteed singleton-only?"`).
+- **Use direct statements for verified facts** (`"Looks like a stray debug
+  println"`).
+- **Qualify uncertainty honestly** (`"This seems suspicious because... Can you
+  clarify?"`).
+
+Always pair a request with its reason:
+
+| Pattern | Use For | Example |
+|---|---|---|
+| `"Can we..."` | Standard requests | `"Can we drop this?"` |
+| `"Could we..."` | Gentler requests | `"Could we add KDoc?"` |
+| `"Should we..."` | Design & visibility decisions | `"Should this be internal?"` |
+| `"Shouldn't we..."` | Expectations framed as questions | `"Shouldn't this return null?"` |
+| `"Please..."` | Direct standards enforcement | `"Please use JewelLogger"` |
+| `"I'd rather..."` / `"I'd prefer it if..."` | Design preference with reasoning | `"I'd rather X because Y"` |
+
+---
+
+## 2. Thread Etiquette & AI Provenance
+
+- **Joining human threads (ban meaningless `+1` echoes):** Never open a
+  duplicate thread for an issue another reviewer already raised, and never post
+  a pure `+1`, `"I agree"`, or `"same here"` reply (skip `"+1 here too"` echoes).
+  Join an existing human thread **only** when adding concrete new value—such as
+  new reproduction evidence/screenshots, another affected theme or layout
+  surface (`Islands Light`, `SquareStripeButtonLookVerticalText`), stack
+  compatibility verification, a new related regression (`HoledIcon` alignment),
+  or a tie-breaking design decision—and acknowledge their point naturally
+  (`"Building on @person's point..."`).
+- **AI bot-thread etiquette:**
+  - Never duplicate an automated bot finding in a new thread.
+  - If a bot caught a real bug, reply briefly in-thread to endorse/sharpen it
+    (noting if high priority).
+  - If a bot posted a false positive, quota noise, or over-engineering
+    suggestion, **explicitly dismiss it** (`"Ignore this bot comment—<reason>"`)
+    so authors do not waste time on non-issues.
+- **Always-prefixed `[AI find]` / `[Unverified AI find]` & Honest Attribution
+  Threshold:**
+  - Always place `[AI find]` or `[Unverified AI find]` (exact canonical `[AI
+    find]` casing) at the **start** of every PR comment whose **core substance
+    originated from AI**—never append it at the bottom (appending buries the
+    lead), and never prompt the reviewer `"with/without [AI find]"`.
+  - **Do not prefix `[AI find]` when a human substantially reframes the comment
+    or uncovers the real/primary issue** (e.g., AI flagged only a minor
+    `ModifiersFactory` abstract-method detail while the human spotted the
+    duplicate `forceDarkVariant()` API and ambiguous `Boolean` shape).
+    Over-crediting AI for human-driven reframings skews telemetry just like
+    omitting the tag on true AI catches.
+  - `[AI find]`: Verified or locally reproduced deep catch (attach concrete
+    trigger path and minimal reproducer / test / capture when possible).
+  - `[Unverified AI find]`: Relies on target-OS, Windows Bazel, or Ultimate
+    monorepo behavior not verified locally; explicitly state what was not
+    checked.
+
+---
+
+## 3. Readable Behavioral Prose (Triage & Drafted Comments)
+
+Apply these formatting rules to **both** Issue Triage (`§3`) and drafted GitHub
+PR comments (`§5`):
+
+- **Behavior first, symbol-soup never:** Lead with 1–2 plain-English sentences
+  explaining what breaks for callers or users and why.
+  - *Good:* `"The IntelliJ implementation rebuilds the default modifiers using
+    the older 4-arg constructor instead of forwarding the caller's size-variant
+    setting, so non-Exact policies silently reset."`
+  - *Bad:* Stuffing bytecode signatures, `(= null, = null, = false, = null)`
+    tuples, or 10-identifier call chains inline into prose.
+- **Keep file/line references on `Anchor:` only:** Do not litter prose with
+  inline `:line` citations.
+- **Move exact code into fenced blocks:** Use a ```` ```suggestion ```` block
+  for localized fixes or a short ```` ```kotlin ```` block below the summary
+  when code mechanics or a call-site pattern must be shown.
+- **Put the ask on its own paragraph:** Add a blank line before the closing
+  question or request rather than burying it at the end of a dense paragraph.
+- **Unpack parentheticals & use plain words:** Avoid mid-sentence
+  parentheticals; split caveats into a clean follow-up sentence. Prefer `"On the
+  other hand"` over `"Conversely"`, `"methods"` over `"probes"`, and drop filler
+  adverbs like `"routinely"`.
+- **Separate unrelated nits:** Never tack an unrelated KDoc/style nit onto a
+  behavioral comment; keep it separate or mark clearly as `PS/nit:`.
+- **Prose polish & optional anti-slop gate (`publish-spec`):** Follow the
+  **`publish-spec` skill** (`rock3r/publish-spec` — `references/house-style.md`
+  Plain Technical English and `"Avoid formulaic AI output"` rules) when writing
+  triage summaries (`§3`) and drafted PR comments (`§5`). When a
+  `roles.decision_models` endpoint from
+  `https://sebastiano.dev/static/model-roles.json` is configured, optionally run
+  `publish-spec`'s `scripts/judge-prose.mjs` + `references/prose-calibration.json`
+  slop and meaning-preservation check—never use binary AI-authorship detectors.
+
+### Comment Structure Templates
+
+**Critical regressions (step-by-step chain):**
+
+```text
+[AI find] I think this can break:
+
+* First bad thing happens because...
+* Then second bad thing because...
+
+So if X occurs, Y will happen and Z will fail.
+```
+
+**API & design questions:** Explain why the current shape is awkward, then give
+concrete alternatives (`"I'm not a fan of the nullable height. I'd rather default
+it to width, or split separate scaling helpers..."`).
+
+**Breaking changes:** Acknowledge the convention vs. compatibility trade-off
+explicitly (`"That's arguably the cleaner Compose convention, but it's a
+behavioral breaking change—every caller without fillMaxWidth() would suddenly
+shrink-wrap."`).
+
+**Nits:** Prefix with `Nit:` and still state *why* (`"Nit: use the interface
+rather than the concrete map implementation, since callers here don't care
+about ordering."`).
+
+**Minimal-reproducer template (subtle/coupled bugs):** Lead with a 1-sentence
+TL;DR, include a small runnable snippet, and attach a short screen
+capture/recording if visual.
+
+---
+
+## 4. Diagrams & Visuals in GitHub Comments
+
+- **Never emit raw inline `<svg>` HTML:** GitHub's GFM sanitizer strips `<svg>`
+  tags, leaving broken markup.
+- **Use native ```` ```mermaid ```` diagrams** for multi-step control-flow,
+  state-machine, event-dispatch, or crash chains (zero upload needed; renders
+  inline on GitHub).
+- **Use `.svg` / `.png` / `.webp` diagrams or Spectre captures** when spatial
+  geometry, layout bounds, or scaling differences are clearer than Mermaid:
+  display local files inline during Issue Triage (`§3`), and upload confirmed
+  assets only at `§5` Draft Publish via `PR_ASSET_UPLOAD_TOKEN`
+  (`https://static.sebastiano.dev/upload`, Jewel team standard) or, if missing,
+  any available method to host hotlinkable images or videos onto the PR.
+
+---
+
+## 5. GitHub Comment Anchor Placement Rules
+
+GitHub renders a review comment **immediately below `line`** (highlighting
+`start_line..line` when `start_line` is set) and replaces `start_line..line`
+verbatim for ```` ```suggestion ```` blocks:
+
+1. **Method / class / property comments -> anchor on the signature, NOT the
+   closing brace:**
+   - When commenting on a declaration as a whole (naming, visibility, KDoc,
+     parameters, contract) without a full-body `suggestion`, set `line` to the
+     declaration/signature line (or `start_line..line` across a multi-line
+     signature).
+   - **Never** set `line` to the closing `}`—that places the comment *after* the
+     entire declaration.
+2. **Multi-line blocks & suggestions -> always pass `start_line` + `line`:**
+   - Pass `"start_line": <first_line>, "start_side": "RIGHT", "line":
+     <last_line>, "side": "RIGHT"` in the GitHub API payload rather than
+     anchoring only on `<last_line>`.
+   - For ```` ```suggestion ```` blocks, `start_line..line` must match the exact
+     replaced lines so "Commit suggestion" produces valid code.
+3. **Verify against numbered source and diff hunks:**
+   - Check exact line numbers with `nl -ba <file>` on the PR head commit—never
+     estimate from diff hunk headers.
+   - Both `start_line` and `line` must fall inside the **same diff hunk**.

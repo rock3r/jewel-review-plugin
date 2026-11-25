@@ -1,0 +1,351 @@
+---
+name: jewel-review
+description: >-
+  Review JetBrains Jewel and Jewel-adjacent IntelliJ Platform pull requests
+  with automated pre-checks, multi-tier analysis, visual reproduction, and
+  interactive triage. Use when reviewing a Jewel PR, re-checking updated PR
+  commits, or scanning a Jewel branch diff before review.
+license: Apache-2.0
+compatibility: >-
+  Requires git, gh CLI (authenticated), and python3 (stdlib only). Optional:
+  pioneer CLI, spectre CLI, and PR_ASSET_UPLOAD_TOKEN (or fallback image/video
+  hosting).
+metadata:
+  version: "1.0.0"
+  author: "Sebastiano Poggi"
+---
+
+# Jewel PR Review Workflow
+
+Review JetBrains Jewel and Jewel-adjacent IntelliJ Platform PRs collaboratively
+and iteratively. Do not dump a bulk list of findings unless the user explicitly
+asks for a one-shot report.
+
+Reference guides bundled with this skill:
+
+- [references/review-checklist.md](references/review-checklist.md) — Technical
+  checklist, severity/drop filters, and Author-AI Slop audit.
+- [references/review-style.md](references/review-style.md) — Voice, tone,
+  thread etiquette, `[AI find]` attribution, behavior-first formatting, and
+  GitHub anchor rules.
+- [references/spectre-repro.md](references/spectre-repro.md) — Visual
+  reproduction discipline, real-asset and IDE-plugin rules, pixel-vs-caption
+  verification, and upload flow.
+- [scripts/jewel-pr-precheck.py](scripts/jewel-pr-precheck.py) — Deterministic
+  diff pre-scanner.
+
+---
+
+## Model-Tier & Thematic Orchestration
+
+Keep each role in the tier it is built for so human time is never wasted on
+false positives or mid-triage stalls. **Fetch
+[`https://sebastiano.dev/static/model-roles.json`](https://sebastiano.dev/static/model-roles.json)
+dynamically when online** to resolve current models for each role; when offline
+or network-restricted, pick the strongest available model in your harness
+matching each tier description:
+
+| Manifest Role | Tier Description | Strict Boundary |
+|---|---|---|
+| `roles.fast` — Coordinator / UI Shell *(optional)* | Fast lightweight tier | Setup, precheck, dispatching sub-reviewers and Pioneer, Initial Overview, `C`/`F`/`N`/`D`/`Q` triage, `§5` publishing. **Zero bug-finding or design judgment inline.** |
+| `roles.fast` — Exploration & Fact-Finding | Fast lightweight tier | Parallel context gathering only (Swing delegates, LaF keys, call sites, sibling sweeps, Metalava history, `.bzl`/JPS/POM metadata, repro specs). Never use for bug judgment. |
+| `roles.bug_hunters` — Full-Spectrum & 4-Slice Sub-Reviewers | Deep bug-hunting tier | Deep behavioral/dataflow analysis, API/compat critique, Swing parity, test quality, and human-style lenses over the diff and gathered facts. |
+| `roles.frontier_reviewers` — Mandatory Pioneer Filter | Top reasoning tier *(distinct model family from the active `bug_hunters` model)* | Mandatory false-positive filter over **100%** of candidate bugs before visual repro or triage. Distinct family prevents self-confirmation bias. |
+| `roles.decision_models` — Anti-Slop Prose Gate *(optional)* | Structured classifier / decision tier | Optionally run `publish-spec` (`rock3r/publish-spec`) `scripts/judge-prose.mjs` + `references/prose-calibration.json` on `§3`/`§5` prose. Never use binary AI detectors. |
+
+> **Do not use `roles.cheapest_and_dumb` for code review, fact-finding, or
+> coordination**—that tier is reserved strictly for session naming and simple
+> summaries.
+
+**Frontload all automated work:** `roles.fast` exploration, `roles.bug_hunters`
+analysis, `roles.frontier_reviewers` Pioneer filtering, single-runner Spectre
+visual reproduction, and each surviving item's **`Suggested fix`** (or concrete
+options) must **all finish before `§2`/`§3` starts** (or after the user triggers
+`§5` draft publishing). Never stall between one issue and the next during triage
+unless the user explicitly asks for extra verification on a specific item.
+
+---
+
+## §1. Setup, Re-Review Check, Scope & Pre-Scan
+
+1. **Sparse worktree setup:**
+   - Update `master` (and the `android` subrepo if Bazel is needed) against
+     upstream mainline.
+   - Check out the PR in a sparse Git worktree under `out/worktrees/review-<pr>`
+     (reuse and pull latest PR changes if it already exists).
+   - If Bazel builds or tests are needed for an isolated experiment, symlink
+     `android` into `out/worktrees/review-<pr>/android`.
+2. **Reviewer identity:**
+   - Identify the authenticated reviewer dynamically via `gh api user --jq .login`
+     (never hardcode a username).
+3. **Re-review & human-reviews check (`gh pr view --json reviews,comments`):**
+   - Read the PR description, release notes, human comments, prior reviews, and
+     any `PENDING` draft review belonging to the authenticated reviewer.
+   - **If the authenticated reviewer already reviewed this PR:** First verify
+     whether every prior comment was satisfactorily addressed (valid explanation,
+     won't-do, or code change). If all prior comments are resolved, scope the
+     pass strictly to new commits since that review; if those introduce no new
+     issues, report that everything is addressed and stop.
+4. **Stacked PR check:**
+   - Inspect commits (`gh pr view <pr> --json commits`), PR description, and
+     linked PRs.
+   - Signals: description links a predecessor PR or scopes review to specific
+     files; older commits match another PR/YouTrack issue followed by a top
+     commit; `master` base includes unmerged predecessor commits.
+   - If stacked, scope the review to `<predecessor>..HEAD`. Use lower commits as
+     context only; raise comments on inherited code only when the top commit
+     introduces, exposes, or worsens an issue.
+5. **Existing threads, no empty `+1` echoes & bot-thread etiquette:**
+   - Follow [references/review-style.md](references/review-style.md): never
+     duplicate human or bot points, never post empty `+1` / `"I agree"` echoes
+     without concrete new value, endorse valid bot catches in-thread, and
+     explicitly dismiss false-positive bot comments.
+6. **Aged / large PR hygiene:**
+   - On rebased or long-lived PRs, check for stale PR descriptions, lost
+     release-note edits, and unpublished `PENDING` draft reviews.
+   - On multi-thousand-LOC PRs, consider suggesting a top-level reading guide
+     comment pointing reviewers to high-risk files.
+7. **Run deterministic pre-check:**
+   - Run from the worktree before dispatching deep reviewers:
+
+     ```bash
+     python3 "$SKILL_PATH/scripts/jewel-pr-precheck.py" --base <base-ref> --head HEAD
+     ```
+
+   - Feed its findings directly into the Initial Overview (`§2`) and the
+     Bug-hunter review pass.
+
+---
+
+## §1b. Parallel Fact-Finding, Thematic Sub-Reviewers & Pioneer Filter
+
+1. **Parallel `roles.fast` exploration:**
+   - **Sibling & Refactor Sweep:** Whenever the PR fixes a component bug, alters
+     a shared primitive (`Text`, `LocalContentColor`, `decorationBox`), renames a
+     token/key (`"grey"`/`"gray"`), or migrates a backend (JNA to FFM, old to
+     new Icons API), enumerate all sibling variants, string-literal LaF/JSON
+     keys, slot consumers, and legacy tests still calling the replaced API.
+   - **Upfront Sibling / Related PRs & `master` Drift Check:** Never evaluate a
+     PR in isolation or wait for the user to ask. Run both checks upfront:
+     1. **Recent landings on `master` since branch divergence:** Inspect
+        `git log --oneline $(git merge-base mainline/master HEAD)..mainline/master -- <touched-dirs>`
+        plus recent `JEWEL` PRs (`gh pr list --label JEWEL --state closed --limit 40`)
+        to catch changes landed after the PR branched.
+     2. **Open sibling / related PRs (highlighting `APPROVED` / ready-to-merge
+        PRs):** Inspect `gh pr list --label JEWEL --state open --json number,title,reviewDecision,files`
+        (plus module/package keyword matches) so `roles.bug_hunters` catch
+        duplicate or conflicting APIs landing in parallel (e.g., adding
+        `IconModifier.dark(Boolean)` when `forceDarkVariant()` /
+        `forceLightVariant()` already landed).
+     - Distinguish **duplicate/conflicting new public APIs** (real API issue)
+       from **tests or code matching `master`'s current contract** while an
+       unmerged sibling PR plans to change that contract later: report the
+       latter strictly as a non-blocking **merge-order coordination FYI** in
+       `§2`/FYI (*"whoever merges second updates the expectation"*), never as a
+       broken test or defect on `master`.
+   - **IJPL / Swing / Metalava lookup:** Fetch matching Swing UI delegates
+     (`JBUI`, `LafManagerImpl`), `JewelMavenArtifacts.kt` / `plugin.xml` entries,
+     Metalava history, and exact `.bzl` definitions for any touched Starlark
+     rule (never guess IJPL custom Starlark behavior).
+2. **`roles.bug_hunters` full-spectrum critique:**
+   - Evaluate the scoped diff, pre-check output, and gathered facts against
+     [references/review-checklist.md](references/review-checklist.md).
+   - **When diff > ~300–400 LOC OR has cross-cutting / 2nd- or 3rd-order ripple
+     smells**, fan out **4 thematic sub-reviewers** in parallel (all on
+     `roles.bug_hunters`):
+     1. **API Shape, Compatibility & Downstream Callers:** Parameter order,
+        `*Impl` default-arg ban, `public data class` ban, `DeprecationLevel.HIDDEN`
+        vs. visible `@Deprecated`, `@JvmInline value class` /
+        `AbstractMethodError` / `<init>` ABI traps, Metalava/BCV parity,
+        downstream callers, KDoc, Release Notes, and Author-AI Slop audit.
+     2. **Runtime, Concurrency, Lifecycle & 2nd/3rd-Order Ripples:** Compose
+        runtime/effects (`remember`, `LaunchedEffect`, `Modifier.Node`),
+        `MutatorMutex`, `combine()` startup stalls, `derivedStateOf` churn,
+        `ClassLoader` leaks, custom `Layout`/RTL/2D scroll, regex recursion, and
+        symptom-masking band-aids.
+     3. **Visual / Swing Parity, Theme & A11y:** Swing over Figma authority,
+        `patchHiDPI()` double-scaling, defensive LaF, Bridge/Standalone
+        symmetry, AWT dispatch and cross-renderer popup matrix, Windows `AltGr`,
+        macOS FFM/`libobjc`, URL/UNC/`0x0` guards, a11y, and focus traversal.
+     4. **Build, Packaging, CI Blind Spots & Test Quality:** `.iml`/JPS/`jvm_library`
+        sync, Windows Bazel `_main/`/`:` traps, `ide-laf-bridge` optional plugin
+        bans, `JewelMavenArtifacts.kt` / `jpackage` JAR shadowing, `| tee` / CI
+        / merge-bot guardrails, vacuous tests, anti-"testing theatre", fixture
+        masking, and shared-JVM isolation.
+   - **Ask-on-ambiguity rule:** Actively evaluate API ergonomics, naming, scope
+     pushback, deprecation strategy, visuals, and test-vs-KDoc trade-offs. When
+     intent or trade-offs are ambiguous, never skip the category or guess
+     silently—prepare concrete options and reasoning for the human reviewer to
+     decide in triage.
+3. **Mandatory cross-family `roles.frontier_reviewers` filter (`pioneer` CLI):**
+   - Pass **100%** of candidate findings through `pioneer` on the latest
+     `roles.frontier_reviewers` model from a **distinct model family** than the
+     active `roles.bug_hunters` model.
+   - Every surviving `[AI find]` must include a concrete trigger path (never
+     trust an unverified custom Bazel/Starlark claim without reading `.bzl`
+     source). Downgrade unverified OS/monorepo-only claims to `[Unverified AI
+     find]` and state what was not checked.
+   - Bundle Low/Nit Kotlin style items into one compact note rather than
+     drowning design feedback.
+4. **Frontloaded single-runner Spectre visual repro:**
+   - For every surviving suspect whose failure changes rendered pixels
+     (regardless of severity, including non-UI helpers), run **one** batched
+     Spectre runner before `§2`/`§3` starts, following
+     [references/spectre-repro.md](references/spectre-repro.md).
+
+---
+
+## §2. Initial Overview (Pause Here)
+
+Present a concise, high-SNR overview and **wait for the user** before starting
+Issue Triage:
+
+1. **PR overview:** What changed, why, affected Jewel modules, change categories,
+   and explicit diff scope (including stacked-PR baseline if applicable).
+2. **Relevant PR discussion:** Key human/bot points, whether prior reviewer
+   feedback is addressed, and whether a `PENDING` draft review exists.
+3. **Pre-check & CI Blind-Spot Banner:** Deterministic hits from
+   `jewel-pr-precheck.py`, CI blind spots (`MavenArtifactsBuilderTest`,
+   `JewelMavenArtifacts.kt` / `jpackage`, `| tee`, Ultimate `.agents/`,
+   SafePush I18N / no-`runCatching`, Windows Bazel), and Author-AI Slop signals.
+4. **Reviewer handbook, `master` drift & sibling PR summary:** Matching
+   Swing/IJPL equivalents, Bridge vs. Standalone constraints, intentional
+   trade-offs, and relevant hits from the upfront `merge-base..master` drift +
+   open/`APPROVED` sibling PR scan (separating real duplicate/API conflicts from
+   non-blocking **merge-order coordination FYIs**).
+5. **Next-step prompt:** State how many validated suspects (and verified
+   Spectre captures) are ready for one-by-one triage when the user is ready.
+
+---
+
+## §3. One-by-One Issue Triage (5-Shortcut Protocol)
+
+- **Record overview decisions first:** Log any decisions settled after `§2` in
+  the tally immediately and do not re-raise them as new suspects.
+- **One distinct issue per triage item (ban grab-bag bundling):** You may group
+  identical or near-identical occurrences of the exact same root defect across
+  multiple locations (e.g., all `@AfterAll` hooks calling
+  `IconLoader.deactivate()`). **Never** bundle distinct findings into one
+  grab-bag item, even inside the same file or test suite, and **never** bundle a
+  non-blocking merge-order FYI into a defect item. Split distinct issues so each
+  gets its own severity, anchor, and `C`/`F`/`N`/`D`/`Q` call.
+- Surface surviving suspects **one at a time**:
+  - **Title, Severity & Tag:** `Critical` / `High` / `Medium` / `Low/Nit`, plus
+    always-prefixed `[AI find]` or `[Unverified AI find]` only when the core
+    substance is AI-originated (drop the `[AI find]` tag if the user
+    substantially reframes the comment or uncovers the primary issue).
+  - **`Anchor:`** Linkified local worktree file path and exact `nl -ba` line or
+    `start_line..line` range. Keep file/line citations strictly on `Anchor:`.
+  - **Behavior & impact (plain English):** Lead with 1–2 plain-English sentences
+    explaining what breaks for callers or users and why—avoid backticked
+    symbol-soup, and follow [references/review-style.md](references/review-style.md)
+    (`rock3r/publish-spec` Plain Technical English, optionally checked via
+    `roles.decision_models` `judge-prose.mjs`). Add a small fenced code block,
+    Mermaid flow/crash chain, or inline local Spectre capture when helpful.
+  - **Mandatory `Suggested fix`:** Include an explicit **`Suggested fix`** (or
+    concrete options when trade-offs are ambiguous), prepared upfront before
+    `§2`/`§3` starts.
+- **Decision prompt (5 shortcuts, standalone line, no `V` shortcut, free-form
+  always accepted):**
+  - Keep the decision prompt standalone on its own line (no redundant inline
+    shortcut list inside the preceding sentence), and always print the **full
+    5-item legend on Issue #1** before switching to the compact prompt on
+    Issue #2+.
+
+  - **On Issue #1, print the full legend:**
+
+    - **C** — Confirm: Add to draft review (auto-including verified Spectre media
+      if present).
+    - **F** — Confirm Follow-up: Add to draft review framed as non-blocking /
+      follow-up.
+    - **N** — Nit: Add as non-blocking `Nit:`.
+    - **D** — Drop: Discard and move immediately to the next suspect.
+    - **Q** — Question: Ask a targeted follow-up question, pointed critique, or
+      verification check (specify what to check, routing to a `roles.fast`
+      fact-finder for lookups or Pioneer for critique/direction/re-check).
+    - *(Free-form replies are always welcome to override, reframe, or add
+      context.)*
+
+  - **On Issue #2+, print the compact prompt standalone on its own line**—never
+    mix backticks inside bold or mid-word (which breaks CommonMark), verify all
+    five shortcut letters (`**C**`, `**F**`, `**N**`, `**D**`, `**Q**`) are
+    bolded, and use strictly:
+
+    `**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion`
+
+---
+
+## §4. Review Tally
+
+Maintain a temporary tally file (outside the repo, e.g., in session scratch
+space) during the review so scope, anchors, and wording stay consistent:
+
+```markdown
+# PR #NNNN review tally
+
+## Review scope
+- Stacked PR: Yes/No
+- In-scope commit(s) / diff range:
+- Baseline PR / commit(s):
+
+## Confirmed comments to draft
+### 1. Title
+- Provenance: [AI find] / [Unverified AI find] / Human
+- File: linkified worktree path + line(s)
+- Anchor: `line` or `start_line..line` (verified in diff hunk)
+- Severity / Tone: Confirm / Follow-up / Nit
+- Point & triggering cases:
+- Suggested fix:
+- Local Spectre media (upload at §5):
+
+## Under investigation
+## FYI / follow-up (not PR comments)
+## Dropped suspects
+```
+
+---
+
+## §5. Drafting, Asset Upload, Follow-Up & Cleanup
+
+- Never publish GitHub comments during investigation.
+
+- When the user asks to draft:
+
+  1. **Re-check for new human reviews right before publishing (`gh pr view --json
+    reviews,comments`):** Teammates may have submitted a review while prep or
+    triage was running. Refresh `reviews` and `comments` immediately before
+    creating/updating draft comments; drop any confirmed item already covered
+    without concrete new value (no `+1` echoes), or convert it into a
+    value-adding in-thread reply.
+  2. Apply [references/review-style.md](references/review-style.md) (honest
+     `[AI find]` attribution, Plain Technical English via `rock3r/publish-spec`
+     with optional `roles.decision_models`, `suggestion`/`kotlin` blocks, Mermaid
+     vs. uploaded visuals with zero raw `<svg>`, and strict anchor placement
+     rules).
+  3. Upload confirmed `.svg`/`.png`/`.webp` assets now using
+     `PR_ASSET_UPLOAD_TOKEN` (`https://static.sebastiano.dev/upload`,
+     `X-Asset-Visibility: public` for public JetBrains repos) as the Jewel team
+     standard—or, if `PR_ASSET_UPLOAD_TOKEN` is missing, use any available
+     method to host hotlinkable images or videos onto the PR.
+  4. **Merge-bot guardrail:** Never write the literal phrase `'ready to merge'`
+     in discussion text while `CHANGES_REQUESTED` or open blockers remain.
+  5. **Zero manual "meat-proxying" — stage everything directly via `gh`:**
+     Never ask the user to copy-paste review comments or thread replies into
+     GitHub's UI. Stage all inline comments and replies inside the authenticated
+     reviewer's `PENDING` draft review (creating one if absent) and share the
+     link:
+     - **New diff threads:** `gh api graphql` `addPullRequestReviewThread` or
+       the REST pull-request draft review API.
+     - **Replies to existing threads:** `gh api graphql`
+       `addPullRequestReviewThreadReply(input: { pullRequestReviewId,
+       pullRequestReviewThreadId, body })` so replies attach directly inside the
+       pending draft review.
+     - **Top-level PR comments:** `gh pr comment <number> --body ...` once the
+       user approves publishing.
+
+- **Follow-up & cleanup:**
+  - When the author pushes updates and the user asks to re-check: verify prior
+    comments, inspect the incremental diff for regressions, and if clean and
+    requested, submit approval via `gh pr review <number> --approve`.
+  - Remove `out/worktrees/review-<pr>` and temporary branches/refs only after
+    the user confirms the review is complete.

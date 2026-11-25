@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "jewel-review",
+  "description": "End-to-end PR review workflow for JetBrains Jewel and Jewel-adjacent IntelliJ Platform changes.",
+  "owner": {
+    "name": "Sebastiano Poggi",
+    "url": "https://github.com/rock3r"
+  },
+  "plugins": [
+    {
+      "name": "jewel-review",
+      "description": "Review JetBrains Jewel and Jewel-adjacent IntelliJ Platform pull requests with deterministic pre-checks, multi-tier analysis, visual reproduction, and interactive triage.",
+      "source": "./",
+      "category": "development"
+    }
+  ]
+}

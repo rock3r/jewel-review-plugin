@@ -1,0 +1,46 @@
+{
+  "name": "jewel-review",
+  "version": "1.0.0",
+  "description": "End-to-end PR review workflow for JetBrains Jewel and Jewel-adjacent IntelliJ Platform changes: deterministic diff pre-checks, optional Fast-tier coordinator shell and fact-finding, Bug-hunter thematic sub-reviewers, mandatory cross-family Frontier-reviewer filtering, frontloaded visual reproduction, one-by-one interactive triage, and behavior-first GitHub draft publishing.",
+  "author": {
+    "name": "Sebastiano Poggi",
+    "url": "https://github.com/rock3r"
+  },
+  "homepage": "https://github.com/rock3r/jewel-review-plugin",
+  "repository": "https://github.com/rock3r/jewel-review-plugin",
+  "license": "Apache-2.0",
+  "keywords": [
+    "jewel",
+    "compose-desktop",
+    "intellij-platform",
+    "code-review",
+    "pr-review",
+    "metalava",
+    "bazel",
+    "swing-parity",
+    "spectre"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Jewel PR Review",
+    "shortDescription": "Rigorous PR reviews for JetBrains Jewel & IJPL",
+    "longDescription": "Structured PR review plugin for JetBrains Jewel and Jewel-adjacent IntelliJ Platform PRs. Combines a zero-dependency deterministic diff pre-scanner (Metalava immutability, public data classes, *Impl defaults, Bazel/JPS/Maven POM traps, CI rot), an optional Fast-tier coordinator shell with parallel Fast-tier fact-finding, Bug-hunter thematic sub-reviewers, mandatory cross-family Frontier-reviewer filtering via Pioneer, single-runner real-asset visual reproduction, 5-shortcut interactive issue triage, and readable [AI find]-prefixed GitHub draft reviews.",
+    "developerName": "Sebastiano Poggi",
+    "category": "Developer Tools",
+    "websiteURL": "https://github.com/rock3r/jewel-review-plugin",
+    "supportURL": "https://github.com/rock3r/jewel-review-plugin/issues",
+    "capabilities": [
+      "Run deterministic static diff pre-checks for Metalava, JPS/Bazel, packaging, and Kotlin traps",
+      "Orchestrate Fast-tier fact-finding, Bug-hunter thematic sub-reviewers, and cross-family Frontier-reviewer filtering",
+      "Produce window-scoped real-asset visual reproductions for pixel-impacting defects",
+      "Guide one-by-one C/F/N/D/Q issue triage and draft behavior-first GitHub PR comments"
+    ],
+    "composerIcon": "./assets/jewel-logo.svg",
+    "logo": "./assets/jewel-logo.svg",
+    "defaultPrompt": [
+      "Review Jewel PR #<number> end to end using a sparse worktree and visual verification where needed.",
+      "Re-review the new commits on PR #<number>, verify prior comments are addressed, and prep approval if clean.",
+      "Run jewel-pr-precheck.py on the current branch against master and walk through any critical traps."
+    ]
+  }
+}

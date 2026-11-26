@@ -3,6 +3,31 @@
 Each release version here matches `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and
 `skills/jewel-review/SKILL.md`.
 
+## 1.1.0
+
+- Added `skills/jewel-review/scripts/jewel-review-lint.py` (`--mode triage|comment|spectre`) to lint `§3` triage
+  cards, `§5` GitHub comments, and Spectre harness/caption output deterministically, plus `skills/jewel-review/evals/`
+  hillclimbing scenarios.
+- Added an optional `roles.workhorses` `pioneer` pre-post draft sanity check (`§5` step 6) alongside
+  `jewel-review-lint.py --mode comment` before submitting `PENDING` GitHub reviews.
+- Updated `§3`–`§5` triage and attribution rules: omit `[AI find]` and AI-assigned severity badges
+  (`[Critical]`–`[Low/Nit]`) during human-facing `§3` triage (ranking higher-impact items internally while leaving
+  severity and blocking vs. `Nit:` decisions strictly to the human's `C`/`F`/`N` choice, keeping only `[Unverified]`
+  for unverified OS/Windows/monorepo claims), record provenance + decision in `§4`, and prefix `[AI find]` /
+  `[Unverified AI find]` at the start of GitHub comments in `§5` (unless substantially reframed by a human).
+- Tightened Coordinator vs. `roles.fast` separation (routing both `§1b` exploration and all `§3` codebase follow-ups to
+  `roles.fast`), added non-blocking background Spectre queueing with persistent per-PR temp asset retention
+  (`$TMPDIR/jewel-review-<pr>-visuals`) until worktree teardown, enforced upfront cross-stack thread/comment fetching
+  and two-way beyond-parity checks on parity/rewrite PRs, and added a Plain-English translation step before `§2`/`§3`.
+- Hardened `§3`/`§5` style and visual reproduction rules: `### N/M` triage headings, `What -> Why -> Where`
+  structure, `<= 3–4` inline backticks per body (`0–1` in title), default compact code slices, holding on unsettled
+  or premise-corrected follow-ups (`c` + open fork), banning *"or document the bug"* hedges in `Suggested fix`,
+  inline `![alt](path)` capture embedding in `§3`, explicit card-border overflow checks in Spectre captures, exact
+  `unresolveReviewThread` -> fresh inline thread fallback on fork PRs, real pipeline execution per comparison panel,
+  shared pixel-grid self-identifying variant glyphs, banned `Issue #N:` headers and `drawRect`/inset-SVG bounds
+  overlays, re-review worktree refresh + stale-draft cleanup, and expanded Compose/Swing/Bazel/monorepo verification
+  rules in `review-checklist.md`.
+
 ## 1.0.0
 
 - First standalone release of the multi-harness `jewel-review` plugin (`plugin.json`, `.claude-plugin/plugin.json`,

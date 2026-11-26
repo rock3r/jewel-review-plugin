@@ -28,28 +28,66 @@ whose failure changes **rendered pixels**, including:
 
 ---
 
-## 2. Frontloaded Single-Runner Execution
+## 2. Frontloaded Execution & Background Triage Queue
 
 - **Frontload before triage:** Run Spectre after Pioneer filtering and
   **before** `§2`/`§3` starts so triage never stalls between one find and the
-  next (unless the user explicitly asks for extra proof on a specific find).
+  next.
 - **One batched runner only:** Launch **one** sequential/batched Spectre runner
   covering all visual suspects—never parallel Spectre instances on
   `out/worktrees/review-<pr>`, which collide on Gradle/Bazel build locks and
   desktop windows/focus.
+- **Non-blocking mid-triage requests:** If the user requests a missing visual
+  or asks to redo a broken capture during `§3`, enqueue it onto the **one
+  serialized background runner**, log the tentative call or `Hold pending
+  visual` in `§4`, and advance straight to the next triage item. Re-present only
+  those queued items plus verified captures at the end of `§3` before `§5`.
+- **Ban silent `§5` visual swaps:** Never swap a redone capture silently at `§5`;
+  every asset uploaded in `§5` must be shown and confirmed first.
 
 ---
 
-## 3. Real Assets, Real Path & Matching Themes (Zero Synthetic Shortcuts)
+## 3. Real Assets, Variant Glyphs & Matching Themes (Obvious at a Glance)
 
-- **Always run the real Swing / IJPL / Jewel path and real repo/IJPL icons &
-  assets:**
-  - Never rationalize hand-crafted synthetic SVGs (`<rect x="1" y="1">` insets
-    or inner dashed strokes creating fake off-by-one visual gaps) or standalone
-    mocks just to avoid booting Swing or an IDE test plugin.
-  - If a diagnostic or bounding-box dashed outline is ever needed on a
-    component, draw it **outside** the measured bounds so harness artifacts
-    never masquerade as off-by-one or clipping bugs.
+- **Real repo assets, actual pipelines & one consistent glyph set:**
+  - Reserve **real repo assets** for bugs that depend on real asset
+    geometry, shaders, tinting, or path metadata (for example stroke rules,
+    disabled gray filters, or theme path patching).
+  - **Zero fabricated comparison panels:** Every panel in a comparison
+    capture (`"Legacy"`, `"Expected"`, `"Swing"`, `"Compose"`) must execute
+    the **actual** rendering or lookup pipeline it labels—never bypass the
+    real pipeline with a direct-draw shortcut or hardcoded mock just to
+    illustrate expected or baseline output.
+  - **One consistent, self-identifying glyph set:** For variant, scale, or
+    size-selection comparisons, generate and reuse **one consistent set of
+    pixel-grid-aligned self-identifying glyphs** (encoded shapes or labels,
+    never color-only squares or lookalike icons) across all related captures
+    in the PR so the selected variant and size are obvious at a glance.
+  - **Crisp pixel-grid geometry (zero `<text>` antialias):** Draw generated
+    glyph SVGs using pixel-grid-aligned `<rect>`/`<path>` geometry rather
+    than SVG `<text>` (which suffers hinting/antialias blur), and **omit
+    top/bottom horizontal borders on tiny sizes (`<= 10×10`)** so borders
+    never collide with or blur the glyph.
+- **Make subtle pixel diffs obvious at a glance & keep card labels
+  consistent:**
+  - Include a `"what to look at"` caption paired with a zoomed crop or external
+    callout marker when subtle variant skips or 1px shifts would otherwise blur
+    together. Keep `1x` / `Magnified` labels symmetric across compared panels
+    and verify exact card-vs.-header dimensions.
+  - Keep measurement labels and terms consistent across every panel in the
+    same capture—never switch terms silently (e.g., from `logical` to an
+    unexplained `design` label on one card) without defining any difference
+    clearly in plain English.
+- **Ban `drawRect(...)` and dashed stroke bounds overlays:**
+  - Java2D `drawRect(0, 0, w, h)` (`w+1 x h+1` + stroke straddle) and synthetic
+    `<rect x="1" y="1">` inset SVGs create fake off-by-one or clipped bounds.
+    Use a **filled contrasting `iconWidth x iconHeight` background tile**
+    instead, or draw any external marker cleanly **outside** measured bounds.
+- **Verify Jewel chrome, classpath & CLI args:**
+  - Build repro windows with **Jewel chrome** (never Material components/themes)
+    and verify classpath completeness before running.
+  - When passing negative scroll-wheel deltas to `spectre scroll-wheel`, insert
+    `--` before negative arguments (e.g., `spectre scroll-wheel "$SID" ... -- -5`).
 - **IDE-only bugs -> genuine in-IDE repro (never Standalone simulation):**
   - For bugs in `ide-laf-bridge`, LaF keys, `patchHiDPI`, `JBUI`, IDE
     popups/tool windows, or IDE settings/filters, **never** simulate in
@@ -65,8 +103,12 @@ whose failure changes **rendered pixels**, including:
 
 ---
 
-## 4. Capture Hygiene, Focus Discipline & Pixel-vs-Caption Verification
+## 4. Capture Hygiene, Titles, Focus & Pixel-vs-Caption Verification
 
+- **Ban triage numbering in capture headers/captions:** Never stamp `Issue #N:`,
+  `#7b:`, or `N/M` inside Spectre window titles, headers, or captions (numbering
+  drifts mid-session and leaks internal tally state). Use descriptive bug names
+  instead.
 - **Window-scoped captures only:** Use `spectre capture <session-id>` (or
   cleanly cropped IDE-window captures)—**never** full-screen desktop
   screenshots.
@@ -84,9 +126,10 @@ whose failure changes **rendered pixels**, including:
     ```
 
 - **Self-inspect every capture before displaying or queueing for `§5`:**
-  1. Check for self-inflicted harness layout bugs (overlapping labels/icons,
-     `SwingPanel` clipping or misalignment, unstyled generic containers) and fix
-     the repro harness if present.
+  1. Check for self-inflicted harness layout bugs—card titles, subtitles, or
+     annotations overflowing or colliding with card borders, overlapping
+     labels/icons, `SwingPanel` clipping or misalignment, or unstyled generic
+     containers—and widen cards, wrap text, or fix the harness before sharing.
   2. **Verify rendered pixels match every caption and claim** in both the repro
      window's labels and the finding text (for example, never present a capture
      captioned *"Both icons stroked in white"* when one icon is visibly green).
@@ -98,8 +141,9 @@ whose failure changes **rendered pixels**, including:
 ## 5. Display in Triage (`§3`) vs. Upload at Draft Publish (`§5`)
 
 - **During `§3` Issue Triage:** Surface **local** cropped Spectre `.png` /
-  `.webp` / `.svg` files inline—do not upload anything yet (the user may drop
-  or reframe suspects).
+  `.webp` / `.svg` files inline on their own paragraph using `![alt](path)`—never
+  as `[file.png](path)` links on `Anchor:`—and do not upload anything yet (the
+  user may drop or reframe suspects).
 - **During `§5` Draft Publish:** Upload **only confirmed comments' assets** via
   `PR_ASSET_UPLOAD_TOKEN` (`https://static.sebastiano.dev/upload`) as the Jewel
   team standard—or, if `PR_ASSET_UPLOAD_TOKEN` is missing, use *any* available
@@ -110,3 +154,9 @@ whose failure changes **rendered pixels**, including:
   - Prefer `image/png` for static comparisons and animated `image/webp` (with
     optional `.mp4` link fallback) for short recordings so GitHub renders them
     inline via `camo`.
+- **Retain the per-PR visual temp directory until review teardown:** Keep
+  generated visual assets (such as the shared glyph pack, repro harnesses, and
+  local captures) in a per-PR temp directory outside the git worktree (e.g.,
+  `$TMPDIR/jewel-review-<pr>-visuals`) and do not delete it until the review
+  worktree itself is removed—so redos and multi-round re-reviews can reuse
+  existing assets immediately instead of rebuilding them from scratch.

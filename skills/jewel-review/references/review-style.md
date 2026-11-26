@@ -33,8 +33,15 @@ questions when exploring, and state facts directly when certain.
   lifecycle here guaranteed singleton-only?"`).
 - **Use direct statements for verified facts** (`"Looks like a stray debug
   println"`).
-- **Qualify uncertainty honestly** (`"This seems suspicious because... Can you
-  clarify?"`).
+- **Qualify uncertainty honestly & avoid premature status claims:** State
+  uncertainty directly (`"This seems suspicious because... Can you clarify?"`),
+  and never imply unsubmitted `CHANGES_REQUESTED` status before draft reviews
+  exist.
+- **Sparse-KDoc restraint:** Match the surrounding file's KDoc density (do not
+  demand KDoc in undocumented styling files), and bundle repeated missing-KDoc
+  asks onto the first symbol only.
+- **No internal tally leaks:** Never expose `Issue #N`, `Suspect #N`, or
+  `comment #7` tally IDs to users or in GitHub comments.
 
 Always pair a request with its reason:
 
@@ -67,12 +74,18 @@ Always pair a request with its reason:
   - If a bot posted a false positive, quota noise, or over-engineering
     suggestion, **explicitly dismiss it** (`"Ignore this bot comment—<reason>"`)
     so authors do not waste time on non-issues.
-- **Always-prefixed `[AI find]` / `[Unverified AI find]` & Honest Attribution
-  Threshold:**
-  - Always place `[AI find]` or `[Unverified AI find]` (exact canonical `[AI
-    find]` casing) at the **start** of every PR comment whose **core substance
-    originated from AI**—never append it at the bottom (appending buries the
-    lead), and never prompt the reviewer `"with/without [AI find]"`.
+- **Always-prefixed `[AI find]` / `[Unverified AI find]` in `§5` GitHub Comments
+  & Honest Attribution Threshold:**
+  - Omit `[AI find]` and AI-assigned severity badges (`[Critical]`, `[High]`,
+    `[Medium]`, `[Low/Nit]`) during human-facing `§3` Issue Triage (render as
+    `### 1/15 — <Title>`, marking only **`[Unverified]`** when unverified on
+    target OS/Windows/monorepo), record provenance and the user's `C`/`F`/`N`
+    decision in `§4`, and apply `[AI find]` (plus `Nit:` **only** when the
+    user picked `N`) **when drafting or posting comments to GitHub in `§5`**.
+  - In `§5`, always place `[AI find]` or `[Unverified AI find]` (exact canonical
+    `[AI find]` casing) at the **start** of every GitHub PR comment whose **core
+    substance originated from AI**—never append it at the bottom (appending
+    buries the lead), and never prompt the reviewer `"with/without [AI find]"`.
   - **Do not prefix `[AI find]` when a human substantially reframes the comment
     or uncovers the real/primary issue** (e.g., AI flagged only a minor
     `ModifiersFactory` abstract-method detail while the human spotted the
@@ -89,21 +102,53 @@ Always pair a request with its reason:
 
 ## 3. Readable Behavioral Prose (Triage & Drafted Comments)
 
-Apply these formatting rules to **both** Issue Triage (`§3`) and drafted GitHub
-PR comments (`§5`):
+Apply **`What` (outcome first) -> `Why` -> `Where` (compact code slice)** to
+**both** Issue Triage (`§3`) and drafted GitHub PR comments (`§5`):
 
-- **Behavior first, symbol-soup never:** Lead with 1–2 plain-English sentences
-  explaining what breaks for callers or users and why.
-  - *Good:* `"The IntelliJ implementation rebuilds the default modifiers using
-    the older 4-arg constructor instead of forwarding the caller's size-variant
-    setting, so non-Exact policies silently reset."`
-  - *Bad:* Stuffing bytecode signatures, `(= null, = null, = false, = null)`
-    tuples, or 10-identifier call chains inline into prose.
+- **Hard inline backtick budget & plain-English outcome first:** Lead with 1–2
+  plain-English sentences stating what breaks for callers or users and why.
+  Keep inline backticks to **`<= 3–4` spans in prose body** and **`0–1` in the
+  title**, and **never wrap plain numbers (`20x20`), booleans, or log levels in
+  backticks**. Never paste raw analyzer booleans/predicates or 10-identifier
+  call chains into prose.
 - **Keep file/line references on `Anchor:` only:** Do not litter prose with
   inline `:line` citations.
-- **Move exact code into fenced blocks:** Use a ```` ```suggestion ```` block
-  for localized fixes or a short ```` ```kotlin ```` block below the summary
-  when code mechanics or a call-site pattern must be shown.
+- **Show a compact code slice by default:** Whenever code mechanics or fixes are
+  discussed, include a short fenced ```` ```kotlin ```` PR slice and/or
+  ```` ```suggestion ```` fix block below the summary (reserve inline
+  parameter signatures for API-shape findings).
+
+### Word-Salad vs. Plain-English Examples
+
+**Before (word salad + raw analyzer shorthand + missing slice):**
+
+```text
+9/15 — [Medium] [AI find] `@WxH` variant check loads base light file
+In [DataLoaderImageResourceHolder.kt](foo.kt), `baseDesignSize` calls
+`resolve(variant, emptySet())` without `DARK`/`STROKE` `imageModifiers`,
+so `20x20` dark variant mismatches whenever light `base` size differs.
+```
+
+**After (`What` -> `Why` -> `Where` with compact slice):**
+
+````text
+### 9/15 — Swing validates `@WxH` variants against light dimensions
+
+Anchor: [DataLoaderImageResourceHolder.kt](file:///path/to/DataLoaderImageResourceHolder.kt#L120)
+
+When checking whether a dark variant matches 20x20 pixels, Swing loads the file
+without Dark Mode or Stroke modifiers, so it measures the light file instead.
+A valid dark variant is then rejected whenever the light icon uses a different
+size.
+
+```kotlin
+val actual = designSize(variant, imageModifiers = activeModifiers)
+```
+
+Suggested fix: Pass the active modifiers into both base measurement and
+variant validation.
+````
+
 - **Put the ask on its own paragraph:** Add a blank line before the closing
   question or request rather than burying it at the end of a dense paragraph.
 - **Unpack parentheticals & use plain words:** Avoid mid-sentence
@@ -157,13 +202,13 @@ capture/recording if visual.
 
 - **Never emit raw inline `<svg>` HTML:** GitHub's GFM sanitizer strips `<svg>`
   tags, leaving broken markup.
-- **Use native ```` ```mermaid ```` diagrams** for multi-step control-flow,
-  state-machine, event-dispatch, or crash chains (zero upload needed; renders
-  inline on GitHub).
-- **Use `.svg` / `.png` / `.webp` diagrams or Spectre captures** when spatial
-  geometry, layout bounds, or scaling differences are clearer than Mermaid:
-  display local files inline during Issue Triage (`§3`), and upload confirmed
-  assets only at `§5` Draft Publish via `PR_ASSET_UPLOAD_TOKEN`
+- **Use native ```` ```mermaid ```` diagrams** for dense scaling/tolerance
+  arithmetic, multi-layer traversal chains, state machines, or crash paths (zero
+  upload needed; renders inline on GitHub).
+- **Use `.svg` / `.png` / `.webp` diagrams or Spectre captures** alongside
+  Mermaid when spatial geometry, layout bounds, or scaling differences are
+  clearer visually: display local files inline during Issue Triage (`§3`), and
+  upload confirmed assets only at `§5` Draft Publish via `PR_ASSET_UPLOAD_TOKEN`
   (`https://static.sebastiano.dev/upload`, Jewel team standard) or, if missing,
   any available method to host hotlinkable images or videos onto the PR.
 
@@ -189,7 +234,9 @@ verbatim for ```` ```suggestion ```` blocks:
      anchoring only on `<last_line>`.
    - For ```` ```suggestion ```` blocks, `start_line..line` must match the exact
      replaced lines so "Commit suggestion" produces valid code.
-3. **Verify against numbered source and diff hunks:**
+3. **Verify against numbered source, diff hunks & out-of-diff fallback:**
    - Check exact line numbers with `nl -ba <file>` on the PR head commit—never
      estimate from diff hunk headers.
    - Both `start_line` and `line` must fall inside the **same diff hunk**.
+   - When an issue hits an unchanged file, anchor on the closest in-diff
+     sibling or caller and explain the relationship.

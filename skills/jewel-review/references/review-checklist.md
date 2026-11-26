@@ -42,6 +42,16 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   whether clipping/clamping masks a broken measure/state invariant, check that
   every scenario in the linked YouTrack ticket is fixed, and require a smoke
   pass (menus, hover, IME, `ComposePanel`, shutdown) on Compose/JBR bumps.
+- **Pre-existing bugs & parity/rewrite scope:**
+  - Mark pre-existing bugs explicitly with a follow-up PR carveout rather than
+    treating them as PR regressions, and split objective crashes from
+    subjective parity or consistency questions.
+  - For **system-rewrite, migration, or parity PRs only** (not greenfield
+    features): verify baseline parity both ways before demanding loader
+    expansion in Round 1, and in Round 2+ flag any net-new beyond-parity
+    subsystem upfront.
+  - Trace root cross-extension coupling (such as `gfm-tables`) before flagging
+    downstream missing KDoc.
 - **Mandatory Sibling, Shared-Primitive, Key-Rename & Legacy-Test Sweep:**
   Whenever a PR fixes a bug, changes a shared primitive (`Text`,
   `LocalContentColor`, `decorationBox`), renames a token/key (`"grey"`/`"gray"`),
@@ -51,12 +61,13 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   consumers, and legacy tests (`MacScrollbarPreferencesTest` calling JNA
   `Foundation.invoke` after FFM migration).
 - **Release notes (`platform/jewel/docs/pr-guide.md`):** User-visible changes
-  ("user" = developer consuming Jewel) need `## Release notes` at the bottom
-  with only applicable sections (`### ⚠️ Important Changes`, `### New features`,
-  `### Bug fixes`, `### Deprecated API`). Remove empty/placeholder sections,
-  exclude internal refactors/test-only changes, and avoid duplicating
-  `New features` items under `Important Changes` unless there is a distinct
-  breaking or migration note.
+  ("user" = developer consuming Jewel) need exact `## Release notes` + `###
+  Bug fixes` / `### New features` / `### ⚠️ Important Changes` / `### Deprecated
+  API` heading syntax (catch single-`# Release notes` parser breaks). Document
+  CMP transitive ABI notes when bumping Compose Multiplatform, prefer
+  `"non-Island"` over `"classic"`, remove empty/placeholder sections, exclude
+  internal refactors/test-only changes, and avoid duplicating `New features`
+  items under `Important Changes` without a distinct breaking or migration note.
 
 ---
 
@@ -98,13 +109,16 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   `forceLightVariant()`) or an explicit sealed/enum policy.
 - **Visibility, naming & scope pushback:** Keep concrete defaults
   `private`/`internal`/`@InternalJewelApi`; gate settling public APIs with
-  `@ExperimentalJewelApi`; push back on speculative abstractions, nullable
-  tri-state params, and config knobs without concrete callers.
+  `@ExperimentalJewelApi`; push back on speculative abstractions, unwired
+  `"do not apply"` APIs, nullable tri-state params, and config knobs without
+  concrete callers. Helpers marked `@VisibleForTesting` accessed across
+  `-tests` modules require `@ApiStatus.Internal` + `@InternalJewelApi` (Kotlin
+  `internal` alone fails across separate test modules).
 - **KDoc:** Every new/changed public class, function, and property (except
   `@Deprecated` or `@InternalJewelApi`) needs concise consumer-focused KDoc
   explaining roles, behavior, and variant choice (not issue-tracker prose). Skip
-  KDoc on `internal`/`private` impls. Bundle multiple missing-KDoc notes into
-  one comment on the first symbol.
+  KDoc on `internal`/`private` impls, match surrounding-file KDoc density, and
+  bundle multiple missing-KDoc notes into one comment on the first symbol.
 
 ---
 
@@ -122,6 +136,9 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   `String?`) without keeping a `@Deprecated(HIDDEN)` shim preserving
   `<init>(..., DefaultConstructorMarker)`.
 - **When to use `DeprecationLevel.HIDDEN` vs. visible `WARNING`:**
+  - Rate source-compatibility breaks (`Medium`) below binary-compatibility breaks
+    (`High`), and accept `DeprecationLevel.HIDDEN` when visible overloads would
+    conflict.
   - Use `DeprecationLevel.HIDDEN` when adding trailing optional parameters or
     preserving a binary-only signature while a new overload takes over cleanly
     (and update `ReplaceWith` on older hidden overloads to point to the newest
@@ -179,13 +196,20 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   - Never hardcode `Dispatchers.*` inside components, mutate `MutableState`
     during composition/render loops, or read `LazyListState.layoutInfo` during
     composition.
-- **State purity & `O(R×K)` churn:**
+- **State purity, `ThreadLocal` & `O(R×K)` churn:**
   - Flag repeated/per-block `derivedStateOf` locals inside scrollbars or large
     Markdown trees (`ScopeMap.removeScope` `O(R×K)` EDT freezes) and
     empty/constant `derivedStateOf`/`SnapshotState` allocations.
   - `@Immutable` classes accepting `List`/`Map` must defensively copy
-    (`.toList()`/`.toMap()`) in constructors. Watch conditional `content()`
-    branches discarding subtree state.
+    (`.toList()`/`.toMap()`) in constructors (do not raise false alarms on
+    nullable Compose holders like `InlineTextContent?`). Watch conditional
+    `content()` branches discarding subtree state, and never introduce
+    `ThreadLocal` caches in IJPL.
+  - Verify `VerticalScrollbar` (hides thumb when content fits) and `Hoverable`
+    (does not require focus) directly in Compose source before claiming behavior.
+  - Check Markdown extensions for dropped no-op `TextContentRenderer`s and
+    verify external renderer specs (e.g., GitLab `{...}` attributes) before
+    flagging syntax edge cases.
 - **ClassLoader & static cache leaks:** Reject global/static
   `Painter`/`ImageLoader` caches retaining `Density` (`Scope.classLoaders`) or
   dynamic plugin `ClassLoader`s across plugin unloads, or sharing mutable
@@ -197,21 +221,26 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
     `SubcomposeLayout`, keep `ScrollableContainer` intrinsics independent of
     `canScroll`, coerce scrollbar constraints `>= 0`.
   - 2D scrollbars: `Scrollable2DState` consumes raw deltas (invert
-    `SemanticsActions.ScrollBy`); `ScrollIndicatorState.scrollOffset` is already
-    visual (do not double-reverse `reverseLayout`/RTL); guard `isFinite()`
-    before `.roundToInt()` when `thumbSize == trackSize`.
+    `SemanticsActions.ScrollBy`—catch demos whose video succeeds while semantics
+    are inverted); `ScrollIndicatorState.scrollOffset` is already visual (do
+    not double-reverse `reverseLayout`/RTL); guard `isFinite()` before
+    `.roundToInt()` when `thumbSize == trackSize`.
 
 ---
 
 ## 5. Swing/IJPL Parity, LaF, AWT/Popup Matrix, Native OS & Security
 
 - **Swing > Figma & legacy pipeline 1:1 symmetry:**
-  - Judge Swing-parity fixes against Swing, not stock Compose; Swing wins over
-    Figma in `ide-laf-bridge` unless a deliberate override is documented.
+  - Verify Swing UIs (`BegMenuItemUI` / `DarculaMenuItemUIBase`) in IJPL source
+    before claiming rendering behavior, and respect intentional domain
+    dark-in-light components (e.g., `GotItColors.light()`). Judge Swing-parity
+    fixes against Swing, not stock Compose; Swing wins over Figma in
+    `ide-laf-bridge` unless a deliberate override is documented.
   - New pipelines (`IconDescriptor` alongside `Icon`) must preserve
     `PropertyChangeEvent` firing, `@Deprecated` icon support, `normalizePath` +
     `patchIconPath` (`icon-robots.txt`), `null` vs. `Unknown` fallback, and
-    `rethrowControlFlowException(e)` in `catch (Throwable)`.
+    `rethrowControlFlowException(e)` in `catch (Throwable)`. Reuse
+    `createCopy(rootStyling)` rather than duplicating copy paths.
   - Zero flag-off cost (no allocating lambdas or eager lazy suppliers when
     feature flags are off), memoized fallback suppliers, and
     `equals`/`hashCode`/`toString` + `@Immutable` on wrappers/hints.
@@ -267,10 +296,12 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   - **JNA:** Wrap with `catch (Throwable)` and keep strong GC anchors. Verify
     OS-sensitive changes on macOS, Windows, and Linux.
   - **Local URL/UNC & `BufferedImage`:** Reject `jar:https://`, raw UNC
-    `\\server`, `file://server`, `file:////`, and `file:/%5C%5C`; strip
-    `?query`/`#fragment` before extension or `_dark`/`_stroke` suffixing;
-    handle spaces in `file:` `URI`s; guard `BufferedImage` against `width <= 0
-    || height <= 0`.
+    `\\server`, `file://server`, `file:////`, and `file:/%5C%5C` **before**
+    calling `Files.notExists` (avoid SMB probes on UNC paths); handle JAR `!/`
+    entries, strip `?query`/`#fragment` before extension or `_dark`/`_stroke`
+    suffixing, handle spaces in `file:` `URI`s, use
+    `invariantSeparatorsPathString`, and guard `BufferedImage` against
+    `width <= 0 || height <= 0`.
 
 ---
 
@@ -297,9 +328,12 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   assertions inside `setContent {}` where `maxValue == Int.MAX_VALUE`
   pre-layout, `FakeCommandRunner` ignoring `exitOnError`, stdlib-only tests,
   coin-flip randomness, Unix-only `sleep`).
-- **Reject headless "testing theatre":** Do not demand headless flag-flip tests
-  for headful-only behavior (`JDialogRenderer` is inert in headless `jps_test`;
-  `performTouchInput` skips AWT `MouseListener`s; internal CI lacks JBR).
+- **Reject headless "testing theatre" & impossible UI assertions:** Do not
+  demand headless flag-flip tests for headful-only behavior (`JDialogRenderer` is
+  inert in headless `jps_test`; `performTouchInput` skips AWT `MouseListener`s;
+  internal CI lacks JBR), and never ask Compose UI tests to assert `fontSize`
+  (unavailable in semantics). Prefer `JewelMarkdownTags` over production
+  `testTag` attributes.
 - **Audit for fixture-masking traps:**
   - Test custom `Layout`s under **unbounded constraints** (`Constraints()`,
     `ComposePanel.preferredSize`) rather than only fixed widths
@@ -309,15 +343,16 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
     vs. `"2"`).
   - Audit `java.util.regex.Pattern` grammars for **all** recursive greedy
     quantifiers (`*`, `+`, and `(?>...)+`) on `>3,000`-char inputs (use
-    possessive `++`, `*+`, `?+`). Check parser visual-column vs. char-index
-    alignment (`state.column` vs. `String.substring`) and `return@forEach` in
-    code generators.
-- **Shared-JVM isolation & placement:** Gradle reuses test worker JVMs—snapshot
-  and restore `UIDefaults`, `IslandsState`, and `JewelFlags` in
-  `tearDown()`/`@AfterEach`; never call `IconLoader.deactivate()`, leak
-  `ComposeWindow`s, or delete `java.io.tmpdir`. Put themed UI tests in
-  `:ui-tests`, use `LightPlatform4TestCase` for IJ fixtures, and follow
-  `should <expected behavior>` naming.
+    possessive `++`, `*+`, `?+`), keeping `O(N^2)` test token sizes bounded
+    (`1500–2000` chars rather than `5_000+` timeouts). Check parser visual-column
+    vs. char-index alignment (`state.column` vs. `String.substring`) and
+    `return@forEach` in code generators.
+- **Shared-JVM isolation & placement:** Gradle and plain JUnit4 reuse test
+  worker JVMs—snapshot and restore `UIDefaults`, `IslandsState`, and
+  `JewelFlags` in `tearDown()`/`@AfterEach`; never call
+  `IconLoader.deactivate()`, leak `ComposeWindow`s, or delete `java.io.tmpdir`.
+  Put themed UI tests in `:ui-tests`, use `LightPlatform4TestCase` for IJ
+  fixtures, and follow `should <expected behavior>` naming.
 
 ---
 
@@ -329,8 +364,10 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   `exported=""` and `implementation(...)` <-> non-exported across `.iml`,
   `BUILD.bazel` (`jpsModelToBazelCommunityOnly.cmd`),
   `CommunityLibraryLicenses.kt`, and `jewel_deps.MODULE.bazel`
-  (`https://cache-redirector.jetbrains.com/...`). Always use IJPL `jvm_library`
-  (never raw `kt_jvm_library`). Register generated dirs (`generated/icons`,
+  (`https://cache-redirector.jetbrains.com/...`). Ensure Gradle codegen, SPIs,
+  and resources have Bazel parity (verify author `.iml`/Bazel compiler-plugin
+  rebuttals against `.bzl`). Always use IJPL `jvm_library` (never raw
+  `kt_jvm_library`). Register generated dirs (`generated/icons`,
   `generated/theme`) as separate `.iml` `<sourceFolder>` roots; keep `load()`
   sorted; tag aggregate/manual Bazel test targets.
 - **Published standalone POMs & `jpackage` JAR shadowing:** Whenever
@@ -377,6 +414,9 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
     `JewelLogger.getInstance(this.javaClass)`; pass `Locale.ENGLISH` when
     formatting numbers in English strings; link `TODO(JEWEL-xxxx)`.
   - Watch unused `import ...get` / `getValue` (Detekt/`ktfmt` whitelist `import
-    ...get`), run `detekt detektMain detektTest` explicitly when touching code
-    style (`check -x detekt` skips them), reject unrelated formatting diffs, and
-    never resolve threads without pushing fixes.
+    ...get`), note `@AutoCorrectable` in Jewel Detekt rules uses the **Jewel**
+    version (not Detekt's), remember `./gradlew check` already invokes `detekt`
+    (`./gradlew check -x detekt` skips it), reject unrelated formatting diffs,
+    and never resolve threads without pushing fixes.
+  - **Tool hygiene:** Use file-writing tools instead of shell heredocs, and
+    scope searches to the active repository rather than `~`.

@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "jewel-review",
   "displayName": "Jewel PR Review",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "End-to-end PR review workflow for JetBrains Jewel and Jewel-adjacent IntelliJ Platform changes: deterministic diff pre-checks, optional Fast-tier coordinator shell and fact-finding, Bug-hunter thematic sub-reviewers, mandatory cross-family Frontier-reviewer filtering, frontloaded visual reproduction, one-by-one interactive triage, and behavior-first GitHub draft publishing.",
   "author": {
     "name": "Sebastiano Poggi",

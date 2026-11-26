@@ -11,7 +11,7 @@ compatibility: >-
   pioneer CLI, spectre CLI, and PR_ASSET_UPLOAD_TOKEN (or fallback image/video
   hosting).
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   author: "Sebastiano Poggi"
 ---
 
@@ -33,6 +33,9 @@ Reference guides bundled with this skill:
   verification, and upload flow.
 - [scripts/jewel-pr-precheck.py](scripts/jewel-pr-precheck.py) — Deterministic
   diff pre-scanner.
+- [scripts/jewel-review-lint.py](scripts/jewel-review-lint.py) — Deterministic
+  pre-flight linter for `§3` triage, `§5` GitHub comments, and Spectre
+  captions/harnesses (`--mode triage|comment|spectre`).
 
 ---
 
@@ -47,10 +50,11 @@ matching each tier description:
 
 | Manifest Role | Tier Description | Strict Boundary |
 |---|---|---|
-| `roles.fast` — Coordinator / UI Shell *(optional)* | Fast lightweight tier | Setup, precheck, dispatching sub-reviewers and Pioneer, Initial Overview, `C`/`F`/`N`/`D`/`Q` triage, `§5` publishing. **Zero bug-finding or design judgment inline.** |
-| `roles.fast` — Exploration & Fact-Finding | Fast lightweight tier | Parallel context gathering only (Swing delegates, LaF keys, call sites, sibling sweeps, Metalava history, `.bzl`/JPS/POM metadata, repro specs). Never use for bug judgment. |
+| `roles.fast` — Coordinator / UI Shell *(optional)* | Fast lightweight tier | Setup, precheck, dispatching sub-reviewers and Pioneer, Initial Overview, `C`/`F`/`N`/`D`/`Q` triage, `§5` publishing. **Never read or grep codebase source files inline; route both `§1b` exploration and `§3` follow-up lookups to `roles.fast` (Coordinator reads only the tally and compact `gh` metadata).** |
+| `roles.fast` — Exploration & Fact-Finding | Fast lightweight tier | Parallel context gathering (`§1b` lookups plus all `§3` `Q`/free-form codebase questions such as legacy Swing handling). Never use for bug judgment. |
 | `roles.bug_hunters` — Full-Spectrum & 4-Slice Sub-Reviewers | Deep bug-hunting tier | Deep behavioral/dataflow analysis, API/compat critique, Swing parity, test quality, and human-style lenses over the diff and gathered facts. |
 | `roles.frontier_reviewers` — Mandatory Pioneer Filter | Top reasoning tier *(distinct model family from the active `bug_hunters` model)* | Mandatory false-positive filter over **100%** of candidate bugs before visual repro or triage. Distinct family prevents self-confirmation bias. |
+| `roles.workhorses` — Draft Sanity Check *(optional)* | Standard workhorse tier | Fast pre-post `pioneer` pass (`--network inference`) over staged `§5` draft comments for vibes, clarity, logical contradictions, and cross-comment consistency before publishing. |
 | `roles.decision_models` — Anti-Slop Prose Gate *(optional)* | Structured classifier / decision tier | Optionally run `publish-spec` (`rock3r/publish-spec`) `scripts/judge-prose.mjs` + `references/prose-calibration.json` on `§3`/`§5` prose. Never use binary AI detectors. |
 
 > **Do not use `roles.cheapest_and_dumb` for code review, fact-finding, or
@@ -59,10 +63,13 @@ matching each tier description:
 
 **Frontload all automated work:** `roles.fast` exploration, `roles.bug_hunters`
 analysis, `roles.frontier_reviewers` Pioneer filtering, single-runner Spectre
-visual reproduction, and each surviving item's **`Suggested fix`** (or concrete
-options) must **all finish before `§2`/`§3` starts** (or after the user triggers
-`§5` draft publishing). Never stall between one issue and the next during triage
-unless the user explicitly asks for extra verification on a specific item.
+visual reproduction, Plain-English translation, and each surviving item's
+**`Suggested fix`** (or concrete options) must **all finish before `§2`/`§3`
+starts**. Never stall between items during triage; if the user requests a
+missing visual or asks to redo a broken capture in `§3`, queue it onto the **one
+serialized background runner**, log the tentative call or `Hold pending visual`
+in `§4`, advance immediately to the next item, and re-present only those items
+plus verified captures at the end of `§3` before `§5`.
 
 ---
 
@@ -79,13 +86,19 @@ unless the user explicitly asks for extra verification on a specific item.
    - Identify the authenticated reviewer dynamically via `gh api user --jq .login`
      (never hardcode a username).
 3. **Re-review & human-reviews check (`gh pr view --json reviews,comments`):**
+   - **Refresh local checkout first:** Always `git fetch` and update the worktree
+     to the latest PR head before checking whether prior comments were fixed.
    - Read the PR description, release notes, human comments, prior reviews, and
-     any `PENDING` draft review belonging to the authenticated reviewer.
+     any `PENDING` draft review belonging to the authenticated reviewer. Delete
+     outdated pending draft comments that are already fixed, and skip
+     unresolved threads where the author already promised an update (*"give
+     the man time"*). Compare commit/review timestamps using explicit UTC/ISO
+     offsets without hyping unverified sibling PR merge ETAs.
    - **If the authenticated reviewer already reviewed this PR:** First verify
      whether every prior comment was satisfactorily addressed (valid explanation,
-     won't-do, or code change). If all prior comments are resolved, scope the
-     pass strictly to new commits since that review; if those introduce no new
-     issues, report that everything is addressed and stop.
+     won't-do, or code change). If resolved, scope the pass strictly to new
+     commits since that review; if clean, report that everything is addressed
+     and stop.
 4. **Stacked PR check:**
    - Inspect commits (`gh pr view <pr> --json commits`), PR description, and
      linked PRs.
@@ -113,7 +126,8 @@ unless the user explicitly asks for extra verification on a specific item.
      ```
 
    - Feed its findings directly into the Initial Overview (`§2`) and the
-     Bug-hunter review pass.
+     Bug-hunter review pass (suppress stale-base versioned Metalava dump rebase
+     noise when the PR branch is behind `master` and a rebase is needed).
 
 ---
 
@@ -131,18 +145,24 @@ unless the user explicitly asks for extra verification on a specific item.
         `git log --oneline $(git merge-base mainline/master HEAD)..mainline/master -- <touched-dirs>`
         plus recent `JEWEL` PRs (`gh pr list --label JEWEL --state closed --limit 40`)
         to catch changes landed after the PR branched.
-     2. **Open sibling / related PRs (highlighting `APPROVED` / ready-to-merge
-        PRs):** Inspect `gh pr list --label JEWEL --state open --json number,title,reviewDecision,files`
-        (plus module/package keyword matches) so `roles.bug_hunters` catch
-        duplicate or conflicting APIs landing in parallel (e.g., adding
-        `IconModifier.dark(Boolean)` when `forceDarkVariant()` /
-        `forceLightVariant()` already landed).
+     2. **Open sibling / stacked PRs, threads & prior rounds:** Inspect
+        `gh pr list --label JEWEL --state open --json number,title,reviewDecision,files`
+        (highlighting `APPROVED` / ready-to-merge PRs) **and** fetch `reviews`,
+        `reviewThreads`, and `comments` across stacked predecessor PRs, prior
+        review rounds, and up-stack siblings so `roles.fast` deduplicates
+        repeats, surfaces prior stack lessons (e.g., URL path helpers or
+        bounded caches), and flags incomplete Round-2 sibling fixes before `§3`.
      - Distinguish **duplicate/conflicting new public APIs** (real API issue)
        from **tests or code matching `master`'s current contract** while an
        unmerged sibling PR plans to change that contract later: report the
        latter strictly as a non-blocking **merge-order coordination FYI** in
        `§2`/FYI (*"whoever merges second updates the expectation"*), never as a
        broken test or defect on `master`.
+     - **Beyond-parity check *(system-rewrite / migration / parity PRs only)*:**
+       Verify baseline Swing/IJPL parity both ways before asking to expand
+       loaders in Round 1. In Round 2+, surface any net-new beyond-parity
+       subsystem upfront in `§2` and link downstream findings to it by topic
+       name (never tally numbers).
    - **IJPL / Swing / Metalava lookup:** Fetch matching Swing UI delegates
      (`JBUI`, `LafManagerImpl`), `JewelMavenArtifacts.kt` / `plugin.xml` entries,
      Metalava history, and exact `.bzl` definitions for any touched Starlark
@@ -187,7 +207,13 @@ unless the user explicitly asks for extra verification on a specific item.
      find]` and state what was not checked.
    - Bundle Low/Nit Kotlin style items into one compact note rather than
      drowning design feedback.
-4. **Frontloaded single-runner Spectre visual repro:**
+4. **Plain-English translation & pre-flight lint:**
+   - Before `§2`/`§3`, translate every surviving finding into outcome-first
+     plain English (`What` -> `Why` -> `Where`) with a compact code slice—never
+     paste raw analyzer shorthand or boolean predicates into `§3`. Optionally
+     check drafts with `python3 "$SKILL_PATH/scripts/jewel-review-lint.py"
+     --mode triage|comment|spectre`.
+5. **Frontloaded single-runner Spectre visual repro:**
    - For every surviving suspect whose failure changes rendered pixels
      (regardless of severity, including non-UI helpers), run **one** batched
      Spectre runner before `§2`/`§3` starts, following
@@ -228,25 +254,45 @@ Issue Triage:
   `IconLoader.deactivate()`). **Never** bundle distinct findings into one
   grab-bag item, even inside the same file or test suite, and **never** bundle a
   non-blocking merge-order FYI into a defect item. Split distinct issues so each
-  gets its own severity, anchor, and `C`/`F`/`N`/`D`/`Q` call.
+  gets its own anchor and `C`/`F`/`N`/`D`/`Q` call.
+- **Never expose internal tally IDs** (`Issue #N`, `Suspect #N`, `comment #7`)
+  to the user or in GitHub comments.
 - Surface surviving suspects **one at a time**:
-  - **Title, Severity & Tag:** `Critical` / `High` / `Medium` / `Low/Nit`, plus
-    always-prefixed `[AI find]` or `[Unverified AI find]` only when the core
-    substance is AI-originated (drop the `[AI find]` tag if the user
-    substantially reframes the comment or uncovers the primary issue).
+  - **Title (heading, no severity badge or `[AI find]` in `§3`):**
+    Format the issue number and title as a `###` Markdown heading
+    (`### 1/15 — <Title>`). Order higher-impact suspects first internally, but
+    **do not display AI-assigned severity tags** (`[Critical]`, `[High]`, `[Medium]`,
+    `[Low]`, `[Low/Nit]`) in `§3` headings—severity and blocking vs. nit tone
+    are decided strictly by the human reviewer via `C`/`F`/`N`. Omit `[AI find]`
+    from triage titles and prose (record provenance in `§4` for `§5`), marking
+    only **`[Unverified]`** (and stating what was not checked) for unverified
+    OS/Windows/monorepo claims.
   - **`Anchor:`** Linkified local worktree file path and exact `nl -ba` line or
     `start_line..line` range. Keep file/line citations strictly on `Anchor:`.
-  - **Behavior & impact (plain English):** Lead with 1–2 plain-English sentences
-    explaining what breaks for callers or users and why—avoid backticked
-    symbol-soup, and follow [references/review-style.md](references/review-style.md)
-    (`rock3r/publish-spec` Plain Technical English, optionally checked via
-    `roles.decision_models` `judge-prose.mjs`). Add a small fenced code block,
-    Mermaid flow/crash chain, or inline local Spectre capture when helpful.
+  - **Behavior & impact (`What` -> `Why` -> `Where`):** Lead with 1–2
+    plain-English sentences on caller/user impact (`<= 3–4` inline backticks in
+    prose body, `0–1` in title, never backtick plain numbers/booleans/log levels,
+    zero raw `<svg>`), paired **by default** with a compact fenced
+    `kotlin`/`suggestion` slice (when code mechanics/fixes are discussed) and/or
+    Mermaid/Spectre visual (for scaling math, layer chains, or pixel diffs).
+    Embed local Spectre captures inline on their own line with `![alt](path)`,
+    never as a `[file.png](path)` link on `Anchor:`, following
+    [references/review-style.md](references/review-style.md).
   - **Mandatory `Suggested fix`:** Include an explicit **`Suggested fix`** (or
     concrete options when trade-offs are ambiguous), prepared upfront before
-    `§2`/`§3` starts.
-- **Decision prompt (5 shortcuts, standalone line, no `V` shortcut, free-form
-  always accepted):**
+    `§2`/`§3` starts. Never offer *"or document the broken
+    behavior/limitation"* as an escape-hatch alternative unless an upstream or
+    intentional API constraint genuinely blocks fixing it.
+- **At the end of `§3` (before `§5`):** Re-present only items whose missing or
+  redone Spectre visuals ran asynchronously in the background, together with
+  their verified captures, so the user confirms every visual before `§5`.
+- **Decision prompt (5 shortcuts, standalone line, hold on unsettled forks):**
+  - Advance past an item only once the user gives a clean decision with no open
+    questions. If they ask a probing question, request code, or pair `c`/`f`/`n`
+    with a hypothesis (`"c, it's because X, right?"`), hold on the current item
+    (without surfacing the next one) whenever your reply corrects or qualifies
+    their premise or leaves an unsettled A/B choice.
+
   - Keep the decision prompt standalone on its own line (no redundant inline
     shortcut list inside the preceding sentence), and always print the **full
     5-item legend on Issue #1** before switching to the compact prompt on
@@ -266,10 +312,10 @@ Issue Triage:
     - *(Free-form replies are always welcome to override, reframe, or add
       context.)*
 
-  - **On Issue #2+, print the compact prompt standalone on its own line**—never
-    mix backticks inside bold or mid-word (which breaks CommonMark), verify all
-    five shortcut letters (`**C**`, `**F**`, `**N**`, `**D**`, `**Q**`) are
-    bolded, and use strictly:
+  - **On Issue #2+, print the compact prompt standalone on its own line** with
+    zero parenthetical tack-ons—never mix backticks inside bold or mid-word,
+    verify all five shortcut letters (`**C**`, `**F**`, `**N**`, `**D**`,
+    `**Q**`) are bolded, and use strictly:
 
     `**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion`
 
@@ -293,7 +339,7 @@ space) during the review so scope, anchors, and wording stay consistent:
 - Provenance: [AI find] / [Unverified AI find] / Human
 - File: linkified worktree path + line(s)
 - Anchor: `line` or `start_line..line` (verified in diff hunk)
-- Severity / Tone: Confirm / Follow-up / Nit
+- Decision: Confirm / Follow-up / Nit (from user's `C`/`F`/`N` call only)
 - Point & triggering cases:
 - Suggested fix:
 - Local Spectre media (upload at §5):
@@ -317,12 +363,19 @@ space) during the review so scope, anchors, and wording stay consistent:
     creating/updating draft comments; drop any confirmed item already covered
     without concrete new value (no `+1` echoes), or convert it into a
     value-adding in-thread reply.
-  2. Apply [references/review-style.md](references/review-style.md) (honest
-     `[AI find]` attribution, Plain Technical English via `rock3r/publish-spec`
-     with optional `roles.decision_models`, `suggestion`/`kotlin` blocks, Mermaid
-     vs. uploaded visuals with zero raw `<svg>`, and strict anchor placement
-     rules).
-  3. Upload confirmed `.svg`/`.png`/`.webp` assets now using
+  2. Apply [references/review-style.md](references/review-style.md): prefix
+     `[AI find]` (or `[Unverified AI find]`) **when drafting or posting comments
+     to GitHub** whenever the core substance is AI-originated (drop it if the
+     user substantially reframed the comment or uncovered the primary issue).
+     Frame comment blocking/tone strictly from the user's `C`/`F`/`N` call in
+     `§4`—never prefix `Nit:` or frame a `Confirm` (`C`) item as a nit based on
+     earlier internal ranking. Use Plain Technical English via
+     `rock3r/publish-spec` with optional `roles.decision_models`,
+     `suggestion`/`kotlin` blocks, Mermaid vs. uploaded visuals with zero raw
+     `<svg>`, and strict anchor placement rules.
+  3. **No silent visual swaps:** Never swap a redone Spectre capture silently at
+     `§5`; only visuals already presented and verified with the user may upload.
+     Upload confirmed `.svg`/`.png`/`.webp` assets now using
      `PR_ASSET_UPLOAD_TOKEN` (`https://static.sebastiano.dev/upload`,
      `X-Asset-Visibility: public` for public JetBrains repos) as the Jewel team
      standard—or, if `PR_ASSET_UPLOAD_TOKEN` is missing, use any available
@@ -331,21 +384,36 @@ space) during the review so scope, anchors, and wording stay consistent:
      in discussion text while `CHANGES_REQUESTED` or open blockers remain.
   5. **Zero manual "meat-proxying" — stage everything directly via `gh`:**
      Never ask the user to copy-paste review comments or thread replies into
-     GitHub's UI. Stage all inline comments and replies inside the authenticated
-     reviewer's `PENDING` draft review (creating one if absent) and share the
-     link:
+     GitHub's UI. Place actionable fixes (including KDoc requests) inside
+     unresolved inline threads rather than burying them in top-level comments.
+     Stage all inline comments and replies inside the authenticated reviewer's
+     `PENDING` draft review (creating one if absent) and share the link:
      - **New diff threads:** `gh api graphql` `addPullRequestReviewThread` or
        the REST pull-request draft review API.
      - **Replies to existing threads:** `gh api graphql`
        `addPullRequestReviewThreadReply(input: { pullRequestReviewId,
        pullRequestReviewThreadId, body })` so replies attach directly inside the
-       pending draft review.
+       pending draft review. If replying to a resolved thread, try
+       `unresolveReviewThread` first; if permissions block unresolving it (common
+       on fork PRs), start a fresh inline thread referencing the original thread
+       so the follow-up stays visible rather than hidden inside a collapsed
+       thread.
      - **Top-level PR comments:** `gh pr comment <number> --body ...` once the
        user approves publishing.
+  6. **Pre-post draft lint & `pioneer` workhorse sanity check:** Before handing
+     back the `PENDING` review link for submission, run
+     `jewel-review-lint.py --mode comment` over the staged comments and run a
+     quick `pioneer review` pass on `roles.workhorses` (`--network inference`,
+     writing temporary files outside the repo/worktree) for vibes, clarity,
+     logical contradictions, and cross-comment consistency, fixing any real
+     slips before asking the user to post.
 
 - **Follow-up & cleanup:**
   - When the author pushes updates and the user asks to re-check: verify prior
     comments, inspect the incremental diff for regressions, and if clean and
     requested, submit approval via `gh pr review <number> --approve`.
-  - Remove `out/worktrees/review-<pr>` and temporary branches/refs only after
-    the user confirms the review is complete.
+  - Keep generated visual assets (shared glyph packs, repro harnesses, and local
+    captures) in a per-PR temp folder outside the git worktree (e.g.,
+    `$TMPDIR/jewel-review-<pr>-visuals`), and remove it—together with
+    `out/worktrees/review-<pr>` and temporary branches/refs—only after the user
+    confirms the review is complete.

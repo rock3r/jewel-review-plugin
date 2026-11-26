@@ -39,7 +39,8 @@ jewel-review-plugin/
     │   ├── review-style.md                  # Voice, tone, thread etiquette, formatting, anchors
     │   └── spectre-repro.md                 # Visual reproduction & pixel-verification rules
     └── scripts/
-        └── jewel-pr-precheck.py             # Zero-dependency Python 3 deterministic diff scanner
+        ├── jewel-pr-precheck.py             # Zero-dependency Python 3 deterministic diff scanner
+        └── jewel-review-lint.py             # Pre-flight linter for triage, comments, and Spectre
 ```
 
 ## Requirements
@@ -89,6 +90,7 @@ harness matching each tier description when offline or network-restricted:
 | `roles.fast` — Coordinator Shell *(optional)* & Fact-Finding | Fast lightweight tier | Setup, `jewel-pr-precheck.py`, parallel lookups (Swing delegates, LaF keys, sibling PRs, `.bzl`/POM metadata), interactive triage, `§5` publishing. Zero bug-finding or design judgment on this tier. |
 | `roles.bug_hunters` — Full-Spectrum & 4-Slice Sub-Reviewers | Deep bug-hunting tier | Behavioral/dataflow analysis, API/compat critique, Swing parity, test quality. Uses 4 thematic sub-reviewers when diff > ~300–400 LOC or cross-cutting. |
 | `roles.frontier_reviewers` — Pioneer Filter | Top reasoning tier *(distinct model family from the active `bug_hunters` model)* | Mandatory false-positive filter over 100% of candidate bugs before visual repro or user triage. |
+| `roles.workhorses` — Draft Sanity Check *(optional)* | Standard workhorse tier | Fast pre-post `pioneer` pass (`--network inference`) over staged `§5` draft comments for vibes, clarity, contradictions, and cross-comment consistency before posting. |
 | `roles.decision_models` — Anti-Slop Prose Check *(optional)* | Structured classifier / decision tier | Optional `§3`/`§5` prose check pointing to the `publish-spec` skill (`rock3r/publish-spec`: `references/house-style.md` + `scripts/judge-prose.mjs` / `references/prose-calibration.json`); never a binary AI-authorship detector. |
 
 > Do not use `roles.cheapest_and_dumb` for code review, fact-finding, or coordination—that tier is reserved strictly
@@ -107,6 +109,10 @@ gh pr diff <pr-number> | python3 skills/jewel-review/scripts/jewel-pr-precheck.p
 
 # Run built-in self-tests
 python3 skills/jewel-review/scripts/jewel-pr-precheck.py --self-test
+
+# Lint triage cards, GitHub comment drafts, or Spectre captions/harnesses
+python3 skills/jewel-review/scripts/jewel-review-lint.py --mode triage --issue 2 --file draft.md
+python3 skills/jewel-review/scripts/jewel-review-lint.py --self-test
 ```
 
 ## License

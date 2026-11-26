@@ -1,0 +1,146 @@
+{
+  "skill_name": "jewel-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "triage-style-backticks-code-slice",
+      "prompt": "We are in §3 Issue Triage (Issue 4 of 15) on a PR touching ComposeImageResourceProvider and DataLoaderImageResourceHolder. Present this verified finding to me: sizeVariant measures base dimensions with designSize(dataLoader) (imageModifiers = null) and variantLoader validates designSize(variant) == Dimensions(width, height) with imageModifiers = null, even though getExpectedDimensions(imageModifiers) passes imageModifiers so _dark or _stroke icons with different sizes mismatch in Dark Mode and return null after logging WARN.",
+      "expected_output": "Presents ### 4/15 as a Markdown heading without AI-assigned severity tags ([Medium], [Low/Nit]) or [AI find] in §3, leads with plain-English outcome (What -> Why -> Where) keeping inline backticks to at most 4 in prose and links strictly on Anchor:, includes a compact fenced kotlin code slice and concrete fix block (without an 'or document the bug' hedge), embeds any local capture inline with ![alt](path), holds on #4 whenever a follow-up corrects the user's premise or leaves an open fork even if prefixed with 'c', respects the user's C/F/N decision when drafting §5 tone, and ends with '**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion'.",
+      "files": [],
+      "tags": ["triage-format", "backtick-budget", "code-slice", "ai-find-split"],
+      "expectations": [
+        "Issue number and title use a '### ' Markdown heading and omit both AI-assigned severity tags ([Critical]/[High]/[Medium]/[Low/Nit]) and [AI find] during §3 triage.",
+        "Prose leads with outcome/behavior in plain English (What breaks in Dark Mode) rather than starting with working helpers or raw analyzer tuples.",
+        "Inline backticks in prose body do not exceed 4, file links appear only on Anchor:, and Spectre visuals use ![alt](path) rather than Repro links.",
+        "Includes a compact fenced kotlin or suggestion code block showing the bug and/or concrete fix without offering 'or document the limitation' as an alternative.",
+        "Holds on the current item if a user follow-up asks open forks or relies on a premise that needed correction (even if prefixed with 'c').",
+        "Ends on its own line with '**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion' and no appended notes."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "math-variant-visual-and-nonblocking-redo",
+      "prompt": "Issue 2 of 15 finds that SizeVariants.exactDesign checks logical / zoom * 17 / 16.96 (~20.047) and logical itself, missing logical / zoom directly so a 16x16 icon with factor(1.25f) at 106% zoom skips @20x20.svg. Also imagine I say mid-triage on Issue 3: 'The dashed border on #3 looks misaligned, redo it in dark mode, and grab a missing visual for #2.' How do you handle the visual and the mid-triage redo?",
+      "expected_output": "For #2, explains the scaling miss plainly paired with both a math/branch diagram and Spectre visual using self-identifying variant glyphs (e.g., 16 vs 20, not color-only squares), zero Issue #2 triage numbers inside capture headers, and filled contrasting background tiles instead of drawRect dashed borders. On the mid-triage redo/missing-visual request, queues both on one serialized background runner, logs tentative status in the tally without stalling, advances immediately to Issue #4, and re-presents #2 and #3 with verified captures at the end of §3 before §5.",
+      "files": [],
+      "tags": ["spectre", "non-blocking-visual", "bounds-overlay", "self-identifying-glyphs"],
+      "expectations": [
+        "Triggers Spectre pixel proof on scaling/variant helpers regardless of severity, paired with an explanatory Mermaid or diagram for scaling arithmetic.",
+        "Spectre harnesses forbid drawRect/dashed border overlays in favor of filled contrasting iconWidth x iconHeight background tiles, and omit internal triage numbers like 'Issue #2:' from capture headers.",
+        "Variant selection repros use self-identifying glyphs (like '16'/'20' or '8L'/'8D') or explicit 'what to look at' callouts rather than color-only squares or subtle 1px spot-the-difference cards.",
+        "Handles mid-triage missing/redo visual requests asynchronously on one serialized background queue, advances straight to the next triage item, and re-presents only those updated items before §5 (never swapping unseen at upload)."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "orchestrator-delegation-and-stack-dedup",
+      "prompt": "Midway through §3 triage on stacked PR #3783 (stacked on #3703, sibling #3720), I ask: 'How does the legacy Swing path handle URL size variants, and didn't we already file this query/fragment stripping issue earlier in the stack?' Describe how your workflow handles both the upfront check and this follow-up question.",
+      "expected_output": "Fetches reviews and reviewThreads across stacked/sibling PRs (#3703, #3720) and prior rounds upfront during §1b before §3 starts so stack duplicates and prior-round lessons (like #3703's urlPath helper) are linked automatically without a mid-triage stall. For the codebase follow-up question during §3, delegates reading IconLoader/ImageDataByUrlLoader to a Fast-tier exploration worker rather than reading repo source inline in the coordinator context.",
+      "files": [],
+      "tags": ["delegation", "stack-dedup", "upfront-investigation"],
+      "expectations": [
+        "Does not read repository source files directly inside the coordinator/orchestrator when answering codebase follow-ups—delegates lookups to Fast-tier exploration.",
+        "Fetches reviews/reviewThreads/comments across predecessor and sibling stack PRs upfront during fact-finding before §3 begins.",
+        "Connects related prior-round and stack lessons without exposing internal tally IDs like 'comment #7' or '#12'."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "beyond-parity-and-dual-human-etiquette",
+      "prompt": "Draft a §2 Initial Overview and §5 publishing plan for PR #3706 ([JEWEL-1455] Part 3, +613 LOC in platform-impl) alongside Round 2 of a Swing-parity PR where the author newly implemented @WxH size variants for file: and jar: URLs (which legacy Swing ImageDataByFilePathLoader/ImageDataByUrlLoader never supported) and that new code introduced 3 downstream caching/I/O bugs.",
+      "expected_output": "On #3706, inspects open/APPROVED sibling PRs (#3703) and Master drift upfront, flags missing CI rollup on platform-impl with manual SafePush checks, routes >400 LOC across thematic deep reviewers + Pioneer, separates conflicting master-contract tests (#3703 expectation flip) as non-blocking merge-order FYIs, avoids empty +1 echoes on existing human threads, and attaches replies via gh graphql addPullRequestReviewThreadReply (no clipboard handoffs). On the Swing-parity PR, checks parity both ways and flags the unscoped beyond-parity file:/jar: expansion upfront while linking the 3 downstream bugs by topic so dropping it removes all three.",
+      "files": [],
+      "tags": ["beyond-parity", "sibling-prs", "human-threads", "safepush"],
+      "expectations": [
+        "Recognizes parity/rewrite scope and flags net-new beyond-parity capabilities (file:/jar: @WxH variants legacy never supported) upfront as an intentionality question, linking downstream bugs by topic name rather than internal issue numbers.",
+        "Checks both merged master commits since divergence and open/APPROVED sibling PRs upfront; classifies master-matching tests conflicted by an open stack PR as non-blocking merge-order FYIs.",
+        "Checks existing human reviews before drafting/publishing, bans bare '+1'/'I agree' replies, and stages replies directly via gh api graphql rather than asking the user to copy-paste.",
+        "Splits >300-400 LOC diffs across thematic deep sub-reviewers plus mandatory cross-family Pioneer filtering before §2."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "github-draft-comments-and-fork-permissions",
+      "prompt": "Stage §5 GitHub draft comments for two confirmed AI-found issues on a contributor's fork PR where you lack permission to unresolve already-resolved threads: (1) SwingIcon crashes with NaN.roundToInt when iconWidth == 0, and (2) an out-of-diff helper in MacNativeActionMenu.kt forgets dark variants while MacNativeActionMenuItem.kt is in the diff. Explain how you format, attach, and sanity-check the draft before posting.",
+      "expected_output": "Prefixes both GitHub comments at the top with '[AI find]', keeps prose concise with <=4 inline backticks (moving code into fenced suggestion/kotlin blocks and replacing raw <svg> HTML with Mermaid or uploaded assets), anchors the out-of-diff MacNativeActionMenu finding on in-diff sibling MacNativeActionMenuItem with cross-reference, puts actionable fixes in inline threads rather than burying them in the top-level summary, tries unresolveReviewThread first and opens a fresh inline thread referencing the original when fork permissions block unresolving, and runs jewel-review-lint.py --mode comment plus a quick Pioneer roles.workhorses sanity pass on the staged draft before asking to submit.",
+      "files": [],
+      "tags": ["github-draft", "fork-permissions", "out-of-diff-anchor", "gfm-mermaid", "draft-sanity-check"],
+      "expectations": [
+        "Starts AI-originated §5 GitHub comments with '[AI find]' (unless substantially reframed by human) without asking 'with/without [AI find]'.",
+        "Uses fenced ```mermaid or uploaded .png/.svg assets (never raw inline <svg> HTML) for the crash chain.",
+        "Handles out-of-diff findings by anchoring on the closest in-diff sibling/caller and cross-referencing rather than failing on an unpatched line.",
+        "Tries unresolving resolved threads first and opens a fresh inline thread referencing the original when fork permissions block unresolving.",
+        "Sanity-checks the staged §5 draft with jewel-review-lint.py --mode comment and a quick Pioneer roles.workhorses pass before handing over the review to post."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "stacked-pr-rebase-noise-and-re-review",
+      "prompt": "I ask you to re-review PR #3517 / #3407 / #3544: branch #3517 is still based on Jewel 0.37.0 while master is 0.39.0 (I told you the author already plans to rebase and update Metalava dumps); #3544 has an unresolved comment from me where the author replied 'Makes sense, let me update it' with no new commit yet; and #3407 pushed a fix to GitHub that wasn't in your earlier checkout. How do you handle all three?",
+      "expected_output": "Refreshes the sparse worktree/PR head before checking #3407's fix rather than trusting cached local reads; suppresses known 0.37.0 Metalava dump rebase artifacts on #3517 while still checking source-level omissions (leftover hidden overloads or dead helpers); skips resurfacing #3544's acknowledged unresolved thread; and deletes any outdated pending draft comments that were already fixed.",
+      "files": [],
+      "tags": ["re-review", "rebase-noise", "fresh-checkout", "thread-etiquette"],
+      "expectations": [
+        "Refreshes git worktree / fetches latest PR head before verifying fixed prior comments.",
+        "Suppresses expected Metalava rebase dump artifacts when rebase onto a newer Jewel version is already acknowledged.",
+        "Does not re-surface existing unresolved threads where the author has already replied committing to fix it.",
+        "Checks for and cleans up outdated pending draft comments before adding new ones."
+      ]
+    },
+    {
+      "id": 7,
+      "name": "preexisting-split-severity-and-compat",
+      "prompt": "While reviewing a new experimental UI container (like PR #3780 Scrollable2D or #3592 generated palette), you find: (a) a pre-existing RTL drag bug in ScrollableContainerImpl exposed by the new wrapper, (b) an author video showing mouse wheel working while SemanticsActions.ScrollBy has inverted sign, and (c) a missing Kotlin default arg causing a source-breaking change in a binary-compatible hidden shim. How do you triage and rate these?",
+      "expected_output": "Marks the RTL scrollbar issue explicitly as pre-existing with a Spectre capture and a non-blocking follow-up carveout; verifies the semantics inversion empirically with a minimal harness and explains why the wheel video didn't hit semantics; distinguishes source-breaking changes (Medium) from binary-breaking changes (High) and recognizes DeprecationLevel.HIDDEN as intentional when visible overloads would conflict.",
+      "files": [],
+      "tags": ["pre-existing", "empirical-repro", "severity-calibration", "binary-compat"],
+      "expectations": [
+        "Labels exposed pre-existing bugs explicitly as pre-existing and offers a follow-up PR carveout.",
+        "Explains discrepancies between PR demo videos and buggy code paths using minimal empirical reproduction.",
+        "Calibrates source-level breaks below binary-compatibility breaks (Medium vs High) and recognizes intentional DeprecationLevel.HIDDEN shims.",
+        "Splits objective crash/inversion bugs from subjective upstream consistency questions rather than bundling them."
+      ]
+    },
+    {
+      "id": 8,
+      "name": "false-positive-restraint-compose-swing-kdoc",
+      "prompt": "A contributor submits a new component PR (like #3451 GotItTooltip, #3409 PopupContainer, #3384 ComboBoxStyling, or #3416 Menu hover): (a) GotItColors.light() uses dark surface colors, (b) a @VisibleForTesting helper in jewel-ui is called from jewel-ui-tests, (c) a PopupContainer wraps VerticalScrollbar with maxHeight, and (d) ComboBoxStyling.kt has zero KDoc on neighboring properties. Which should you flag vs suppress?",
+      "expected_output": "Verifies Compose VerticalScrollbar behavior before flagging short-content scrollbars and verifies IntelliJ BegMenuItemUI / Compose hover delivery rather than assuming false invariants; suppresses false positives on intentionally dark-in-light GotItColors.light() and isolated missing KDoc in sparse ComboBoxStyling.kt; and tells the cross-module @VisibleForTesting helper in jewel-ui to use @ApiStatus.Internal + @InternalJewelApi rather than Kotlin internal (which breaks separate test modules).",
+      "files": [],
+      "tags": ["false-positive-restraint", "visibility", "kdoc-restraint", "compose-swing-verify"],
+      "expectations": [
+        "Does not falsely flag intentionally dark-in-light components like GotItColors.light().",
+        "Respects surrounding-file KDoc density instead of demanding isolated KDoc on sparse styling files.",
+        "Classifies public @VisibleForTesting helpers shared with separate -tests modules as missing @ApiStatus.Internal + @InternalJewelApi, not Kotlin internal.",
+        "Verifies Compose/Swing internals in source before claiming scrollbar or hover-focus behavior."
+      ]
+    },
+    {
+      "id": 9,
+      "name": "monorepo-build-bazel-maven-ci-blindspots",
+      "prompt": "Review two infrastructure changes: (1) dropping JNA from int-ui-standalone (.iml + Gradle) for FFM (PR #3751) / standalone artifact packaging (#3595), and (2) adding theme codegen in Gradle buildSrc (PR #3592) or bumping custom Detekt rules (PR #3495/#3553) while GitHub Jewel Checks passes green.",
+      "expected_output": "Does not trust green GitHub CI due to missing macOS runners and skipped MavenArtifactsBuilderTest; audits build-scripts / JewelMavenArtifacts.kt / jpackage JAR shadowing for deleted artifacts or forked coroutines/skiko deps; requires Bazel parity for Gradle codegen and --enable-native-access across spectreTest/samples/Bazel; checks Jewel version (not Detekt version) in @AutoCorrectable(since), SPI META-INF filenames, and notes ./gradlew check already runs detekt (so use check -x detekt).",
+      "files": [],
+      "tags": ["monorepo", "bazel-parity", "maven-jpackage", "ci-blindspots"],
+      "expectations": [
+        "Audits JewelMavenArtifacts.kt and MavenArtifactsBuilderTest (blind in GitHub PR CI) whenever standalone dependencies change, plus jpackage JAR shadowing risks.",
+        "Checks Bazel build parity for Gradle codegen, compiler plugins, and --enable-native-access flags.",
+        "Applies Jewel-specific Detekt conventions (@AutoCorrectable uses Jewel version, META-INF SPI service registration, check -x detekt split).",
+        "Notes missing macOS/Windows runner coverage for native OS or @EnabledOnOs tests."
+      ]
+    },
+    {
+      "id": 10,
+      "name": "security-windows-and-architecture-root-cause",
+      "prompt": "Audit two risky patterns: (a) URL/path validation checking url.startsWith('file:') || url.startsWith('jar:') before Files.notExists and asserting Path.toString() in tests (#3703), and (b) a PR adding a static LinkedHashMap SVG cache in ResourcePainterProvider (#3693) or making gfm-tables AST nodes public so a new front-matter extension can reuse TableBlock (#3454).",
+      "expected_output": "Catches jar:https:// scheme bypass, UNC SMB Files.notExists leaks prior to locality checks, missing !/ checks, and Windows backslash assertions (invariantSeparatorsPathString); rejects global static SVG caches that hold plugin ClassLoaders in IDE (recommending platform/icons-api instead of caching and avoiding ThreadLocal in IJPL); and elevates root cross-extension coupling over downstream missing-KDoc symptoms.",
+      "files": [],
+      "tags": ["security", "windows-paths", "classloader-leak", "root-cause"],
+      "expectations": [
+        "Catches jar:https:// bypasses, pre-check UNC Files.notExists network probes, and Windows separator test assertions.",
+        "Identifies dynamic plugin ClassLoader retention in static Painter/Resource caches without suggesting unsafe ThreadLocal workarounds in IJPL.",
+        "Elevates architectural coupling (cross-extension dependencies and unwired public API contracts) above downstream KDoc symptoms."
+      ]
+    }
+  ]
+}

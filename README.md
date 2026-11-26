@@ -46,8 +46,8 @@ jewel-review-plugin/
 
 - **Required:** `git`, `gh` (authenticated), `python3` (3.9+ standard library only)
 - **Recommended:**
-  - `pioneer` CLI for cross-family second-opinion filtering
-  - `spectre` CLI for window-scoped Compose Desktop and IntelliJ IDE visual reproductions
+  - [`pioneer`](https://github.com/rock3r/pioneer) CLI for cross-family second-opinion filtering
+  - [`spectre`](https://github.com/rock3r/spectre) CLI for window-scoped Compose Desktop and IntelliJ IDE visual reproductions
   - `PR_ASSET_UPLOAD_TOKEN` env var (Jewel team standard at `https://static.sebastiano.dev/upload`) for uploading
     confirmed visual captures in `§5`; if missing, any available method for hosting hotlinkable images/videos works as
     fallback

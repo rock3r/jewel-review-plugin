@@ -3,6 +3,23 @@
 Each release version here matches `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and
 `skills/jewel-review/SKILL.md`.
 
+## 1.2.0
+
+- Added a **Systemic Cluster & Adversarial Redesign Counter-Check** step (`§1b` step 4, `§2` item 4, `§3`, and
+  `review-checklist.md`): detects `>= 2` rounds patching the same class/invariant or `2+` findings sharing one root
+  state boundary, audits all call orders/siblings in `HEAD` for canonical redesigns, and requires an isolated
+  distinct-family counter-check (`pioneer` or separate frontier agent) to stress-test architectural proposals before
+  recommending them.
+- Refined `§3` triage clarity (`SKILL.md`, `review-style.md`, `jewel-review-lint.py`): bare code slices in chat triage
+  must show the exact current PR code (`Before`), any suggested `After` goes in a separate explicitly labeled block,
+  minor pattern bundling excludes unrelated cross-file cleanups, and prose keeps backticks on real Kotlin symbols
+  rather than stripping them to game backtick limits.
+- Refined `§5` GitHub drafting & tone (`SKILL.md`, `review-style.md`, `review-checklist.md`, `jewel-review-lint.py`):
+  added hybrid attribution (`[AI+human find]` and `**[Human insight]**`), cut timid AI hedging in favor of direct
+  engineering feedback, strengthened `ThreadLocal` smell detection in UI/rendering code, banned `// Before` slices
+  and redundant top-level `review.body` summaries (keeping non-diff PR asks out of `PENDING` review bodies), and
+  enforced end-placed, exact-anchor ```` ```suggestion ```` blocks.
+
 ## 1.1.0
 
 - Added `skills/jewel-review/scripts/jewel-review-lint.py` (`--mode triage|comment|spectre`) to lint `§3` triage

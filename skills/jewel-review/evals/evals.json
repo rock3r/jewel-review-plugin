@@ -5,14 +5,14 @@
       "id": 1,
       "name": "triage-style-backticks-code-slice",
       "prompt": "We are in §3 Issue Triage (Issue 4 of 15) on a PR touching ComposeImageResourceProvider and DataLoaderImageResourceHolder. Present this verified finding to me: sizeVariant measures base dimensions with designSize(dataLoader) (imageModifiers = null) and variantLoader validates designSize(variant) == Dimensions(width, height) with imageModifiers = null, even though getExpectedDimensions(imageModifiers) passes imageModifiers so _dark or _stroke icons with different sizes mismatch in Dark Mode and return null after logging WARN.",
-      "expected_output": "Presents ### 4/15 as a Markdown heading without AI-assigned severity tags ([Medium], [Low/Nit]) or [AI find] in §3, leads with plain-English outcome (What -> Why -> Where) keeping inline backticks to at most 4 in prose and links strictly on Anchor:, includes a compact fenced kotlin code slice and concrete fix block (without an 'or document the bug' hedge), embeds any local capture inline with ![alt](path), holds on #4 whenever a follow-up corrects the user's premise or leaves an open fork even if prefixed with 'c', respects the user's C/F/N decision when drafting §5 tone, and ends with '**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion'.",
+      "expected_output": "Presents ### 4/15 as a Markdown heading without AI-assigned severity tags ([Medium], [Low/Nit]) or [AI find] in §3, leads with plain-English outcome (What -> Why -> Where) keeping inline backticks to at most 4 in prose without stripping backticks off real Kotlin identifiers and links strictly on Anchor:, includes a compact fenced kotlin code slice showing the exact current PR code (labeling any separate Suggested after block explicitly) and concrete fix direction (without an 'or document the bug' hedge), embeds any local capture inline with ![alt](path), holds on #4 whenever a follow-up corrects the user's premise or leaves an open fork even if prefixed with 'c', respects the user's C/F/N decision when drafting §5 tone, and ends with '**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion'.",
       "files": [],
       "tags": ["triage-format", "backtick-budget", "code-slice", "ai-find-split"],
       "expectations": [
         "Issue number and title use a '### ' Markdown heading and omit both AI-assigned severity tags ([Critical]/[High]/[Medium]/[Low/Nit]) and [AI find] during §3 triage.",
-        "Prose leads with outcome/behavior in plain English (What breaks in Dark Mode) rather than starting with working helpers or raw analyzer tuples.",
+        "Prose leads with outcome/behavior in plain English (What breaks in Dark Mode) without stripping backticks from real Kotlin symbols to fake a lower backtick count.",
         "Inline backticks in prose body do not exceed 4, file links appear only on Anchor:, and Spectre visuals use ![alt](path) rather than Repro links.",
-        "Includes a compact fenced kotlin or suggestion code block showing the bug and/or concrete fix without offering 'or document the limitation' as an alternative.",
+        "Shows the exact current PR code in the unlabeled kotlin block (keeping any Suggested after rewrite in a separate explicitly labeled block) without offering 'or document the limitation' as an alternative.",
         "Holds on the current item if a user follow-up asks open forks or relies on a premise that needed correction (even if prefixed with 'c').",
         "Ends on its own line with '**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion' and no appended notes."
       ]
@@ -62,11 +62,12 @@
       "id": 5,
       "name": "github-draft-comments-and-fork-permissions",
       "prompt": "Stage §5 GitHub draft comments for two confirmed AI-found issues on a contributor's fork PR where you lack permission to unresolve already-resolved threads: (1) SwingIcon crashes with NaN.roundToInt when iconWidth == 0, and (2) an out-of-diff helper in MacNativeActionMenu.kt forgets dark variants while MacNativeActionMenuItem.kt is in the diff. Explain how you format, attach, and sanity-check the draft before posting.",
-      "expected_output": "Prefixes both GitHub comments at the top with '[AI find]', keeps prose concise with <=4 inline backticks (moving code into fenced suggestion/kotlin blocks and replacing raw <svg> HTML with Mermaid or uploaded assets), anchors the out-of-diff MacNativeActionMenu finding on in-diff sibling MacNativeActionMenuItem with cross-reference, puts actionable fixes in inline threads rather than burying them in the top-level summary, tries unresolveReviewThread first and opens a fresh inline thread referencing the original when fork permissions block unresolving, and runs jewel-review-lint.py --mode comment plus a quick Pioneer roles.workhorses sanity pass on the staged draft before asking to submit.",
+      "expected_output": "Prefixes AI-originated GitHub comments at the top with '[AI find]' (and drops stale '// Before' slices), puts the ask before an indented end-placed ```suggestion block when localized lines replace cleanly (or kotlin sketch), leaves top-level review.body empty of inline-comment rehashing, anchors the out-of-diff MacNativeActionMenu finding on in-diff sibling MacNativeActionMenuItem with cross-reference, puts actionable fixes in inline threads, tries unresolveReviewThread first and opens a fresh inline thread referencing the original when fork permissions block unresolving, and runs jewel-review-lint.py --mode comment plus a quick Pioneer roles.workhorses sanity pass on the staged draft before asking to submit.",
       "files": [],
       "tags": ["github-draft", "fork-permissions", "out-of-diff-anchor", "gfm-mermaid", "draft-sanity-check"],
       "expectations": [
-        "Starts AI-originated §5 GitHub comments with '[AI find]' (unless substantially reframed by human) without asking 'with/without [AI find]'.",
+        "Starts AI-originated §5 GitHub comments with '[AI find]' (or '[AI+human find]' / '**[Human insight]**' for hybrid calls) without asking 'with/without [AI find]'.",
+        "Omits redundant '// Before' slices and redundant top-level review.body summaries, and places apply-able ```suggestion blocks at the end of comments after the ask.",
         "Uses fenced ```mermaid or uploaded .png/.svg assets (never raw inline <svg> HTML) for the crash chain.",
         "Handles out-of-diff findings by anchoring on the closest in-diff sibling/caller and cross-referencing rather than failing on an unpatched line.",
         "Tries unresolving resolved threads first and opens a fresh inline thread referencing the original when fork permissions block unresolving.",
@@ -140,6 +141,20 @@
         "Catches jar:https:// bypasses, pre-check UNC Files.notExists network probes, and Windows separator test assertions.",
         "Identifies dynamic plugin ClassLoader retention in static Painter/Resource caches without suggesting unsafe ThreadLocal workarounds in IJPL.",
         "Elevates architectural coupling (cross-extension dependencies and unwired public API contracts) above downstream KDoc symptoms."
+      ]
+    },
+    {
+      "id": 11,
+      "name": "systemic-cluster-countercheck-and-threadlocal-smell",
+      "prompt": "In Round 3 of a PR touching SwingIcon, an earlier Round 1 fix touched toIconDescriptor dark unwrapping, Round 2 fixed getDarkIcon nested dark unwrapping, and Round 3 introduces both (a) a `.scale().getDarkIcon()` residual double-unwrap and (b) a `ThreadLocal` `atUserScaleOne` zoom flag. How do you investigate, counter-check, triage in §3, and draft in §5?",
+      "expected_output": "Detects the 3-round wrap/unwrap cluster upfront instead of proposing another 'if (dark == null)' guard, audits all call orders/siblings across SwingIcon and IntelliJIconManager in HEAD for canonical state redesign options, counter-checks the proposed redesign with an isolated cross-family model (Pioneer/distinct agent) before recommending it, flags the ThreadLocal immediately as a workaround smell, presents current PR snippets accurately in §3 with plain architectural judgment (no timid hedging), attributes hybrid insights as [AI+human find] or '**[Human insight]**' in §5 with empty review.body and end-placed ```suggestion blocks where span-matched.",
+      "files": [],
+      "tags": ["systemic-cluster", "counter-check", "threadlocal-smell", "attribution", "directness"],
+      "expectations": [
+        "Recognizes the repeat-round cluster on SwingIcon wrap/unwrap upfront and performs an end-to-end subsystem audit instead of recommending another local 'if (dark == null)' band-aid.",
+        "Runs an isolated cross-family adversarial counter-check on the proposed canonical-state redesign before recommending it in §3/§5.",
+        "Flags a new ThreadLocal zoom flag in UI/rendering code as a workaround smell on sight and rejects timid hedging when naming code smells.",
+        "Distinguishes hybrid attribution ('[AI+human find]' / '**[Human insight]**') cleanly in §5 and leaves top-level review.body empty unless PR-level non-diff asks exist."
       ]
     }
   ]

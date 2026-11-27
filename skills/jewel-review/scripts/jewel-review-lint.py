@@ -37,7 +37,17 @@ HEADER_RE = re.compile(
     re.MULTILINE,
 )
 BRACKET_TAG_RE = re.compile(r"\[([^\]]+)\]")
-FENCED_BLOCK_RE = re.compile(r"```([a-zA-Z0-9_-]*)\n.*?```", re.DOTALL)
+FENCED_BLOCK_RE = re.compile(
+    r"(?m)^[ \t]*(?P<fence>`{3,})(?P<lang>[a-zA-Z0-9_-]*)[ \t]*\r?\n(?:.*?\r?\n)?[ \t]*(?P=fence)[ \t]*$",
+    re.DOTALL | re.MULTILINE,
+)
+AI_TAG_RE = re.compile(r"\[(?:unverified\s+ai|ai(?:\+human)?)\s+find\]", re.IGNORECASE)
+CANONICAL_AI_PREFIXES = ("[AI find]", "[Unverified AI find]", "[AI+human find]")
+SUGGESTED_SECTION_START_RE = re.compile(
+    r"^\s*(?:\*\*|__)?Suggested\s+(?:fix|options)\s*:(?:\*\*|__)?",
+    re.IGNORECASE | re.MULTILINE,
+)
+PROMPT_STOP_RE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*C\*\*onfirm\b|Confirm,\s+Confirm\b|\*\*C\*\*\s+[—-])")
 INLINE_BACKTICK_RE = re.compile(r"`[^`\n]+`")
 PROSE_FILE_LINK_RE = re.compile(
     r"\[[^\]]+\.(?:kt|kts|java|bzl|xml|py|mjs|md)(?:[^\]]*)\]\([^)]+\)|\b[A-Za-z0-9_]+\.(?:kt|kts|java)(?::\d+|#L\d+)\b"
@@ -65,17 +75,26 @@ CODE_MECHANICS_RE = re.compile(
 )
 BACKTICK_PLAIN_NUM_RE = re.compile(r"`\d+(?:\.\d+|dp|px|sp|%)?(?:\s*[×x]\s*\d+(?:\.\d+|dp|px|sp|%)?)?`")
 READY_TO_MERGE_RE = re.compile(r"\bready to merge\b", re.IGNORECASE)
+COMMENT_BEFORE_LINE_RE = re.compile(r"^\s*//\s*Before(?:\s*\([^)\n]*\))?(?:\s*:.*|\s*)$", re.IGNORECASE | re.MULTILINE)
+TRIAGE_BEFORE_LINE_RE = re.compile(
+    r"^\s*//\s*(?:Before|Current)(?:\s*\([^)\n]*\))?(?:\s*:.*|\s*)$",
+    re.IGNORECASE | re.MULTILINE,
+)
+TRIAGE_AFTER_LINE_RE = re.compile(
+    r"^\s*//\s*(?:Suggested\s+|Proposed\s+)?After(?:\s*\([^)\n]*\))?(?:\s*:.*|\s*)$",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 
-def _strip_fenced_blocks(text: str) -> tuple[str, List[str]]:
-    langs: List[str] = []
+def _extract_fenced_blocks(text: str) -> tuple[str, List[tuple[str, str, int]]]:
+    blocks: List[tuple[str, str, int]] = []
 
     def _repl(match: re.Match[str]) -> str:
-        langs.append(match.group(1).strip().lower())
+        blocks.append((match.group("lang").strip().lower(), match.group(0), match.end()))
         return ""
 
     stripped = FENCED_BLOCK_RE.sub(_repl, text)
-    return stripped, langs
+    return stripped, blocks
 
 
 def lint_triage(
@@ -100,12 +119,12 @@ def lint_triage(
                 errors.append(
                     f"Omit AI-assigned severity tag '[{tag.strip()}]' from §3 triage headings; severity is decided by the human via C/F/N."
                 )
-        if "[ai find]" in text.lower():
-            errors.append("Do not show '[AI find]' during §3 triage (keep for §5 GitHub comments).")
-    elif "[ai find]" in text.lower():
-        errors.append("Do not show '[AI find]' during §3 triage (keep for §5 GitHub comments).")
+        if AI_TAG_RE.search(text):
+            errors.append("Do not show '[AI find]' / '[Unverified AI find]' / '[AI+human find]' during §3 triage (keep for §5 GitHub comments).")
+    elif AI_TAG_RE.search(text):
+        errors.append("Do not show '[AI find]' / '[Unverified AI find]' / '[AI+human find]' during §3 triage (keep for §5 GitHub comments).")
 
-    if "Suggested fix:" not in text and "Suggested options:" not in text:
+    if not SUGGESTED_SECTION_START_RE.search(text):
         errors.append("Missing mandatory 'Suggested fix:' (or 'Suggested options:').")
     elif DOC_HEDGE_RE.search(text):
         errors.append("Do not propose 'or document the bug/limitation' as an escape-hatch Suggested fix.")
@@ -116,21 +135,34 @@ def lint_triage(
     if TALLY_ID_LEAK_RE.search(text):
         errors.append("Do not expose internal tally/suspect IDs (e.g., 'Issue #N', 'comment #N').")
 
-    stripped, fence_langs = _strip_fenced_blocks(text)
-    prose_lines = [
-        ln
-        for ln in stripped.splitlines()
-        if not ln.lstrip().startswith("Anchor:")
-        and not ln.lstrip().startswith("Suggested fix:")
-        and ln.strip() != COMPACT_PROMPT_LINE
-        and not HEADER_RE.match(ln)
-    ]
+    stripped, blocks = _extract_fenced_blocks(text)
+    fence_langs = [lang for lang, _, _ in blocks]
+    for _, raw_block, _ in blocks:
+        if TRIAGE_BEFORE_LINE_RE.search(raw_block) and TRIAGE_AFTER_LINE_RE.search(raw_block):
+            errors.append(
+                "Place Current/Before and Suggested after code slices in separate explicitly labeled fenced blocks."
+            )
+    prose_lines: List[str] = []
+    in_suggested = False
+    for ln in stripped.splitlines():
+        s = ln.strip()
+        if s == COMPACT_PROMPT_LINE or PROMPT_STOP_RE.match(ln):
+            in_suggested = False
+            continue
+        if SUGGESTED_SECTION_START_RE.match(ln):
+            in_suggested = True
+            continue
+        if in_suggested or ln.lstrip().startswith("Anchor:") or HEADER_RE.match(ln):
+            continue
+        prose_lines.append(ln)
     prose_body = "\n".join(prose_lines)
 
     backticks = INLINE_BACKTICK_RE.findall(prose_body)
     if len(backticks) > max_inline_backticks:
         errors.append(
-            f"Too many inline backticks in prose ({len(backticks)} > {max_inline_backticks}): {backticks[:6]}..."
+            f"Too many inline backticks in prose ({len(backticks)} > {max_inline_backticks}); "
+            "rewrite simply instead of stripping backticks from real identifiers: "
+            f"{backticks[:6]}..."
         )
 
     plain_num_bt = BACKTICK_PLAIN_NUM_RE.findall(prose_body)
@@ -140,7 +172,7 @@ def lint_triage(
     if PROSE_FILE_LINK_RE.search(prose_body):
         errors.append("Keep file/line citations strictly on the 'Anchor:' line, not mid-prose.")
 
-    has_code_or_diagram = any(lang in {"kotlin", "java", "suggestion", "diff", "mermaid"} for lang in fence_langs)
+    has_code_or_diagram = any(lang in {"kotlin", "java", "diff", "mermaid"} for lang in fence_langs)
     needs_code = (
         require_code_slice
         if require_code_slice is not None
@@ -148,7 +180,7 @@ def lint_triage(
     )
     if needs_code and not has_code_or_diagram:
         errors.append(
-            "Prose discusses code calls/expressions without a fenced kotlin/suggestion/mermaid block."
+            "Prose discusses code calls/expressions without a fenced kotlin/diff/mermaid current-code block."
         )
 
     lines = [ln.strip() for ln in text.strip().splitlines() if ln.strip()]
@@ -175,12 +207,14 @@ def lint_comment(
 ) -> List[str]:
     errors: List[str] = []
     trimmed = text.strip()
-    if expect_ai_find:
-        if not (trimmed.startswith("[AI find]") or trimmed.startswith("[Unverified AI find]")):
-            if "[ai find]" in trimmed.lower():
-                errors.append("'[AI find]' must be at the very start of the GitHub comment, never appended.")
-            else:
-                errors.append("Missing leading '[AI find]' / '[Unverified AI find]' prefix on AI-originated comment.")
+    has_canonical_prefix = any(trimmed.startswith(p) for p in CANONICAL_AI_PREFIXES)
+    if not has_canonical_prefix:
+        if AI_TAG_RE.search(trimmed):
+            errors.append(
+                "Place canonical '[AI find]' / '[Unverified AI find]' / '[AI+human find]' at the very start of the GitHub comment, never appended or miscased."
+            )
+        elif expect_ai_find:
+            errors.append("Missing leading '[AI find]' / '[Unverified AI find]' / '[AI+human find]' prefix on comment.")
 
     if RAW_SVG_HTML_RE.search(text):
         errors.append("Raw inline <svg> HTML is stripped by GFM; use ```mermaid or upload PNG/SVG.")
@@ -191,14 +225,22 @@ def lint_comment(
     if not approved and READY_TO_MERGE_RE.search(text):
         errors.append("Do not write 'ready to merge' while blockers remain or PR is not approved.")
 
-    stripped, _ = _strip_fenced_blocks(text)
+    stripped, blocks = _extract_fenced_blocks(text)
+    if any(COMMENT_BEFORE_LINE_RE.search(raw_block) for _, raw_block, _ in blocks):
+        errors.append("Omit '// Before' slices in §5 GitHub comments (GitHub already shows the diff hunk above).")
+    for lang, _, end_pos in blocks:
+        if lang == "suggestion" and text[end_pos:].strip():
+            errors.append("Place ```suggestion blocks at the very end of the GitHub comment (after prose and questions).")
+            break
+
     for idx, para in enumerate(re.split(r"\n\s*\n", stripped), start=1):
         if para.lstrip().startswith(">"):
             continue
         bt = INLINE_BACKTICK_RE.findall(para)
         if len(bt) > max_backticks_per_paragraph:
             errors.append(
-                f"Paragraph {idx} exceeds inline backtick budget ({len(bt)} > {max_backticks_per_paragraph})."
+                f"Paragraph {idx} exceeds inline backtick budget ({len(bt)} > {max_backticks_per_paragraph}); "
+                "rewrite simply instead of stripping backticks from real identifiers."
             )
     return errors
 
@@ -220,7 +262,7 @@ class LintTests(unittest.TestCase):
             "11/15 — [Low/Medium] [AI find] OBJ_SCALE == 1.0 early return\n"
             "Anchor: DataLoaderImageResourceHolder.kt Repro: [bug.png](file:///tmp/bug.png)\n\n"
             "Now that [IntelliJImageResource.kt](foo.kt) sets `devScale = 1.0`, `16x16` icon gives `factor = 1.0` "
-            "and `OBJ_SCALE = 1.0`, so `sizeVariant` bails on `width != baseDesignWidth`.\n\n"
+            "and `OBJ_SCALE = 1.0`, so `sizeVariant()` bails on `width != baseDesignWidth`.\n\n"
             "Suggested fix: Drop `OBJ_SCALE == 1.0` in `sizeVariant`, or document the limitation.\n"
             "Confirm, Confirm Follow-up, Nit, Drop, Question (4 items left)"
         )
@@ -263,13 +305,55 @@ class LintTests(unittest.TestCase):
             "modifiers, so it measures the light file instead. A valid dark variant is then rejected whenever the light "
             "icon uses a different size.\n\n"
             "```kotlin\n"
-            "val actual = designSize(variant, imageModifiers = activeModifiers)\n"
+            "val actual = designSize(variant)\n"
             "```\n\n"
             "![Dark mode validation against light file](/tmp/dark.png)\n\n"
             "Suggested fix: Pass the active modifiers into both base measurement and variant validation.\n\n"
             "**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion"
         )
         self.assertEqual([], lint_triage(good_triage))
+
+        combined_before_after = (
+            "### 4/4 — Extra allocation\n\n"
+            "Anchor: [Foo.kt](file:///tmp/Foo.kt#L1)\n\n"
+            "Allocates load parameters per lookup.\n\n"
+            "```kotlin\n// Current (PR):\nval a = old()\n// Suggested after:\nval a = new()\n```\n\n"
+            "Suggested fix: Check `stroke != null` directly.\n\n"
+            "**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion"
+        )
+        self.assertTrue(any("separate explicitly labeled fenced blocks" in e for e in lint_triage(combined_before_after)))
+
+        temporal_comment_triage = (
+            "### 2/4 — Order problem\n\n"
+            "Anchor: [Foo.kt](file:///tmp/Foo.kt#L1)\n\n"
+            "Swapping wrappers loses state during `toggle()`.\n\n"
+            "```kotlin\n"
+            "// Before resolving icon, keep outer modifiers intact.\n"
+            "// After resolving icon, drop cached layout.\n"
+            "val x = resolve(icon)\n"
+            "```\n\n"
+            "**Suggested options:**\n"
+            "1. Keep `rawDescriptor`, `boundedFits`, `iconScale`, `dark`, and `stroke` canonically.\n"
+            "2. Separate `DarkStateModifier` from `ForceDarkVariantModifier` in `LayerHelpers`.\n\n"
+            "**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion"
+        )
+        self.assertEqual([], lint_triage(temporal_comment_triage))
+
+        unverified_triage_leak = (
+            "### 1/5 — [Unverified AI find] Wrong attribution in §3\n\n"
+            "Anchor: [Foo.kt](file:///tmp/Foo.kt#L1)\n\nPlain summary.\n\nSuggested fix: Fix it.\n\n- **C** — **F** — **N** — **D** — **Q**"
+        )
+        self.assertTrue(any("during §3 triage" in e for e in lint_triage(unverified_triage_leak)))
+
+        standalone_suggestion_triage = (
+            "### 2/4 — Calls helper improperly\n\n"
+            "Anchor: [Foo.kt](file:///tmp/Foo.kt#L1)\n\n"
+            "Calling `oldCall()` fails.\n\n"
+            "```suggestion\nnewCall()\n```\n\n"
+            "Suggested fix: Replace `oldCall()`.\n\n"
+            "**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion"
+        )
+        self.assertTrue(any("current-code block" in e for e in lint_triage(standalone_suggestion_triage)))
 
         unverified_triage = (
             "### 1/5 — [Unverified] Windows path separator assertion fails\n\n"
@@ -288,10 +372,36 @@ class LintTests(unittest.TestCase):
         self.assertEqual(
             [],
             lint_comment(
-                "[AI find] Clearing `cache` fixes the crash.\n\n```kotlin\ncache.clear()\n```",
+                "[AI find] Clearing `cache` fixes the crash.\n\nCan we update this line?\n\n```suggestion\ncache.clear()\n```",
                 expect_ai_find=True,
             ),
         )
+        self.assertEqual(
+            [],
+            lint_comment(
+                "[AI+human find] Using a `ThreadLocal` here is a code smell and risks a zoom race.",
+                expect_ai_find=True,
+            ),
+        )
+        self.assertEqual(
+            [],
+            lint_comment(
+                "[AI find] Reject remote URLs.\n\nCan we update this guard?\n\n"
+                "```suggestion\n// Before calling Files.notExists, reject non-local URLs.\nif (!isLocal(url)) return null\n```",
+                expect_ai_find=True,
+            ),
+        )
+        self.assertTrue(any("at the very start" in e for e in lint_comment("Looks buggy.\n\n[Unverified AI find]")))
+        self.assertTrue(any("very end" in e for e in lint_comment("Use this:\n\n```suggestion   \nfoo()\n```\n\nThoughts?")))
+        bad_before_and_suggestion = (
+            "[AI find] Avoid allocating parameters.\n\n"
+            "```kotlin\n// Before\nval x = old()\n```\n\n"
+            "```suggestion\nval x = new()\n```\n\n"
+            "Can we change this?"
+        )
+        bad_errs = lint_comment(bad_before_and_suggestion, expect_ai_find=True)
+        self.assertTrue(any("'// Before'" in e for e in bad_errs))
+        self.assertTrue(any("very end" in e for e in bad_errs))
         bad_spectre = 'title = "Issue #7b: 17x17"\ng.drawRect(0, 0, w, h)\n<rect x="1" y="1" width="14" height="14"/>'
         self.assertEqual(3, len(lint_spectre(bad_spectre)))
 

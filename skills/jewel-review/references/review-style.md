@@ -15,10 +15,14 @@ questions when exploring, and state facts directly when certain.
   with core Jewel maintainers. With external or first-time contributors, invest
   extra patience, link canonical docs or examples, and explain Jewel/Swing
   context instead of terse shorthand.
-- **Directness when it matters:** Do not soften real design or naming concerns
-  with a fake `Nit:` or `"is a bit..."`. When you have a clear preference or
-  something is only acceptable as a short-term stopgap, state it plainly with
-  reasoning.
+- **Directness when it matters (cut timid AI hedging):** Do not soften real
+  design issues, workarounds, or naming concerns with fake `Nit:`, `"is a
+  bit..."`, `"is fragile"`, or deferential `"Could we maybe..."` boilerplate.
+  Critique the code pattern—not the author—plainly naming code smells, bodges,
+  and footguns (*"is a code smell"*, *"rebuilding state after the fact"*) and
+  recommending clear fixes directly (`"I'd suggest we..."` / `"We should..."`).
+  State clear core architectural principles in plain English before numbered
+  implementation steps.
 - **Feedback balance (~80% technical / ~15–20% specific praise):** Acknowledge
   genuinely good catches or clean directions specifically; never use generic
   filler praise.
@@ -47,9 +51,9 @@ Always pair a request with its reason:
 
 | Pattern | Use For | Example |
 |---|---|---|
-| `"Can we..."` | Standard requests | `"Can we drop this?"` |
-| `"Could we..."` | Gentler requests | `"Could we add KDoc?"` |
-| `"Should we..."` | Design & visibility decisions | `"Should this be internal?"` |
+| `"Can we..."` / `"I'd suggest we..."` | Clear fixes & standard requests | `"Can we drop this?"` / `"I'd suggest we adopt..."` |
+| `"Could we..."` | Genuinely discretionary asks | `"Could we simplify this helper?"` |
+| `"Should we..."` | Open design & visibility trade-offs | `"Should this be internal?"` |
 | `"Shouldn't we..."` | Expectations framed as questions | `"Shouldn't this return null?"` |
 | `"Please..."` | Direct standards enforcement | `"Please use JewelLogger"` |
 | `"I'd rather..."` / `"I'd prefer it if..."` | Design preference with reasoning | `"I'd rather X because Y"` |
@@ -74,24 +78,31 @@ Always pair a request with its reason:
   - If a bot posted a false positive, quota noise, or over-engineering
     suggestion, **explicitly dismiss it** (`"Ignore this bot comment—<reason>"`)
     so authors do not waste time on non-issues.
-- **Always-prefixed `[AI find]` / `[Unverified AI find]` in `§5` GitHub Comments
-  & Honest Attribution Threshold:**
+- **Always-prefixed `[AI find]` / `[Unverified AI find]` / `[AI+human find]` in
+  `§5` GitHub Comments & Hybrid Attribution:**
   - Omit `[AI find]` and AI-assigned severity badges (`[Critical]`, `[High]`,
     `[Medium]`, `[Low/Nit]`) during human-facing `§3` Issue Triage (render as
     `### 1/15 — <Title>`, marking only **`[Unverified]`** when unverified on
     target OS/Windows/monorepo), record provenance and the user's `C`/`F`/`N`
     decision in `§4`, and apply `[AI find]` (plus `Nit:` **only** when the
     user picked `N`) **when drafting or posting comments to GitHub in `§5`**.
-  - In `§5`, always place `[AI find]` or `[Unverified AI find]` (exact canonical
-    `[AI find]` casing) at the **start** of every GitHub PR comment whose **core
-    substance originated from AI**—never append it at the bottom (appending
-    buries the lead), and never prompt the reviewer `"with/without [AI find]"`.
-  - **Do not prefix `[AI find]` when a human substantially reframes the comment
-    or uncovers the real/primary issue** (e.g., AI flagged only a minor
-    `ModifiersFactory` abstract-method detail while the human spotted the
-    duplicate `forceDarkVariant()` API and ambiguous `Boolean` shape).
-    Over-crediting AI for human-driven reframings skews telemetry just like
-    omitting the tag on true AI catches.
+  - In `§5`, always place `[AI find]`, `[Unverified AI find]`, or `[AI+human find]`
+    at the **start** of every GitHub PR comment—never append attribution at the
+    bottom (appending buries the lead), and never prompt the reviewer `"with/without
+    [AI find]"`.
+  - **Hybrid human + AI contributions:**
+    - Use **`[AI+human find]`** when the catch started from a human's smell
+      intuition (e.g., spotting a `ThreadLocal`) and human + AI verified the
+      bug together.
+    - Use inline **`**[Human insight]**`** inside an `[AI find]` comment when
+      the bug was AI-found, **and** the human supplied the systemic diagnosis or
+      redesign direction.
+    - **Drop `[AI find]` completely** when a human substantially reframes the
+      comment or uncovers the real/primary issue (e.g., AI flagged only a minor
+      `ModifiersFactory` abstract-method detail while the human spotted the
+      duplicate `forceDarkVariant()` API and ambiguous `Boolean` shape).
+      Over-crediting AI for human-driven reframings skews telemetry just like
+      omitting the tag on true AI catches.
   - `[AI find]`: Verified or locally reproduced deep catch (attach concrete
     trigger path and minimal reproducer / test / capture when possible).
   - `[Unverified AI find]`: Relies on target-OS, Windows Bazel, or Ultimate
@@ -108,15 +119,24 @@ Apply **`What` (outcome first) -> `Why` -> `Where` (compact code slice)** to
 - **Hard inline backtick budget & plain-English outcome first:** Lead with 1–2
   plain-English sentences stating what breaks for callers or users and why.
   Keep inline backticks to **`<= 3–4` spans in prose body** and **`0–1` in the
-  title**, and **never wrap plain numbers (`20x20`), booleans, or log levels in
-  backticks**. Never paste raw analyzer booleans/predicates or 10-identifier
-  call chains into prose.
+  title** by writing simpler sentences and moving multi-symbol details into code
+  blocks—**never strip backticks off real Kotlin identifiers (`LayerHelpers`,
+  `Icon`) just to beat the counter**, and **never wrap plain numbers (`20x20`),
+  booleans, or log levels in backticks**. Never paste raw analyzer booleans or
+  10-identifier call chains into prose.
 - **Keep file/line references on `Anchor:` only:** Do not litter prose with
   inline `:line` citations.
-- **Show a compact code slice by default:** Whenever code mechanics or fixes are
-  discussed, include a short fenced ```` ```kotlin ```` PR slice and/or
-  ```` ```suggestion ```` fix block below the summary (reserve inline
-  parameter signatures for API-shape findings).
+- **Triage (`§3`) vs. GitHub (`§5`) code blocks:**
+  - **In `§3` chat triage (no GitHub diff visible):** Bare/unlabeled ```` ```kotlin ````
+    slices must **always** show the exact current PR code (`Before`). If you
+    also show a proposed replacement in chat, place it in a **separate** fenced
+    block explicitly labeled `Current (PR):` vs. `Suggested after:`.
+  - **In `§5` GitHub inline comments (diff hunk already visible above):** Never
+    duplicate `// Before` slices. Put your explanation and closing question/ask
+    **above** the code, and place an indented, directly apply-able ```` ```suggestion ````
+    block **at the very end** whenever proposing a clean replacement over an
+    exact `start_line..line` anchor (for multi-spot or structural redesigns, use
+    a prose ask or ```` ```kotlin ```` sketch instead).
 
 ### Word-Salad vs. Plain-English Examples
 
@@ -129,7 +149,7 @@ In [DataLoaderImageResourceHolder.kt](foo.kt), `baseDesignSize` calls
 so `20x20` dark variant mismatches whenever light `base` size differs.
 ```
 
-**After (`What` -> `Why` -> `Where` with compact slice):**
+**After (`What` -> `Why` -> `Where` with exact current PR slice):**
 
 ````text
 ### 9/15 — Swing validates `@WxH` variants against light dimensions
@@ -142,21 +162,28 @@ A valid dark variant is then rejected whenever the light icon uses a different
 size.
 
 ```kotlin
-val actual = designSize(variant, imageModifiers = activeModifiers)
+val actual = designSize(variant) // imageModifiers omitted -> measures light size
 ```
 
 Suggested fix: Pass the active modifiers into both base measurement and
 variant validation.
 ````
 
-- **Put the ask on its own paragraph:** Add a blank line before the closing
-  question or request rather than burying it at the end of a dense paragraph.
-- **Unpack parentheticals & use plain words:** Avoid mid-sentence
-  parentheticals; split caveats into a clean follow-up sentence. Prefer `"On the
-  other hand"` over `"Conversely"`, `"methods"` over `"probes"`, and drop filler
-  adverbs like `"routinely"`.
-- **Separate unrelated nits:** Never tack an unrelated KDoc/style nit onto a
-  behavioral comment; keep it separate or mark clearly as `PS/nit:`.
+- **Put the ask before trailing code/suggestions on its own paragraph:** Add a
+  blank line around the closing question or request rather than burying it
+  inside a dense paragraph, and keep trailing ```` ```suggestion ```` blocks
+  last.
+- **Unpack parentheticals & use plain words:** Avoid mid-sentence or 20-word
+  trailing parentheticals (*"(which also fixes...)"*); split caveats into a
+  clean follow-up sentence, and use readable phrasing (`"depth-of-two"`,
+  `"dropped scaling"`). Prefer `"On the other hand"` over `"Conversely"`,
+  `"methods"` over `"probes"`, and drop filler adverbs like `"routinely"`. After
+  colon-separated numbered bold leads (`1. **Lead:** add...`), keep
+  continuations lowercase unless starting a proper noun.
+- **Separate unrelated nits:** Never tack an unrelated KDoc or cross-file style
+  nit onto a behavioral comment; keep it as its own thread, and reserve
+  `PS/nit:` strictly for tiny same-class cleanups when the author is already
+  touching that exact symbol (e.g., renaming a typo field in the same class).
 - **Prose polish & optional anti-slop gate (`publish-spec`):** Follow the
   **`publish-spec` skill** (`rock3r/publish-spec` — `references/house-style.md`
   Plain Technical English and `"Avoid formulaic AI output"` rules) when writing
@@ -228,13 +255,21 @@ verbatim for ```` ```suggestion ```` blocks:
      signature).
    - **Never** set `line` to the closing `}`—that places the comment *after* the
      entire declaration.
-2. **Multi-line blocks & suggestions -> always pass `start_line` + `line`:**
+2. **Multi-line blocks & suggestions -> exact `start_line..line` at comment end:**
    - Pass `"start_line": <first_line>, "start_side": "RIGHT", "line":
      <last_line>, "side": "RIGHT"` in the GitHub API payload rather than
      anchoring only on `<last_line>`.
-   - For ```` ```suggestion ```` blocks, `start_line..line` must match the exact
-     replaced lines so "Commit suggestion" produces valid code.
-3. **Verify against numbered source, diff hunks & out-of-diff fallback:**
+   - Because GitHub replaces the entire anchored `start_line..line` span
+     verbatim (including indentation), **only** emit ```` ```suggestion ```` when
+     every replacement line matches that exact span cleanly, and place the
+     ```` ```suggestion ```` block **at the very end** of the comment (below
+     the prose/question).
+3. **Top-level `review.body`:**
+   - Keep the top-level review body **empty**—never rehash inline comments in a
+     summary list. Only include non-diff PR-level asks (release-notes fixes,
+     reading guide, PR description updates), surfaced in chat or CLI submit
+     since GitHub's UI drops staged `PENDING` `review.body` on submission.
+4. **Verify against numbered source, diff hunks & out-of-diff fallback:**
    - Check exact line numbers with `nl -ba <file>` on the PR head commit—never
      estimate from diff hunk headers.
    - Both `start_line` and `line` must fall inside the **same diff hunk**.

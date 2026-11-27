@@ -18,8 +18,8 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   KDoc on new public API; incomplete fallback behavior; questionable
   layout/sizing; missing regression test for testable behavior.
 - **Low/Nit:** Minor naming/style tweak; exploratory design question; small
-  cleanup; non-blocking consistency note (bundle nits rather than drowning
-  architectural feedback).
+  cleanup; non-blocking consistency note (group only identical pattern repeats;
+  keep distinct nits separate so they never become grab-bag items).
 
 **Drop a candidate comment if:**
 
@@ -50,6 +50,13 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
     features): verify baseline parity both ways before demanding loader
     expansion in Round 1, and in Round 2+ flag any net-new beyond-parity
     subsystem upfront.
+  - **Repeat-patch / whack-a-mole clusters (`>= 2` rounds or shared state
+    boundary):** Whenever successive rounds keep patching edge cases on the same
+    class or invariant (e.g., wrap/unwrap helpers, origin flags, invalidation
+    caches), stop proposing another local `if` guard—audit all call orders and
+    sibling paths in `HEAD` to fix the underlying state model canonically, and
+    adversarially counter-check any proposed redesign across a distinct model
+    before recommending it.
   - Trace root cross-extension coupling (such as `gfm-tables`) before flagging
     downstream missing KDoc.
 - **Mandatory Sibling, Shared-Primitive, Key-Rename & Legacy-Test Sweep:**
@@ -203,8 +210,10 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   - `@Immutable` classes accepting `List`/`Map` must defensively copy
     (`.toList()`/`.toMap()`) in constructors (do not raise false alarms on
     nullable Compose holders like `InlineTextContent?`). Watch conditional
-    `content()` branches discarding subtree state, and never introduce
-    `ThreadLocal` caches in IJPL.
+    `content()` branches discarding subtree state, and flag any new
+    `ThreadLocal` flag or cache in IJPL/UI code on sight as a workaround smell
+    (non-reentrant state, `ClassLoader` retention, EDT/off-EDT races—pass
+    explicit context instead).
   - Verify `VerticalScrollbar` (hides thumb when content fits) and `Hoverable`
     (does not require focus) directly in Compose source before claiming behavior.
   - Check Markdown extensions for dropped no-op `TextContentRenderer`s and
@@ -405,7 +414,7 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   4. Accidental edits to `RELEASE NOTES.md`, `README.md`, or archived
      `metalava/*` files.
   5. Unchecked verbose filler comments or tautological stdlib/mock tests.
-- **Bundleable Kotlin & Linter Blind-Spot Nits:**
+- **Kotlin & Linter Blind-Spot Nits (split distinct nits; group only identical pattern repeats):**
   - Prefer `if (x != null)` over `?.let { ... }`; `if/else` over boolean `when`;
     expression-body `=` syntax; no star imports or inline FQNs; named boolean
     arguments; `private data class` over `Pair`/`Triple`.

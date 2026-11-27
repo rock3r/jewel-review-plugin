@@ -11,7 +11,7 @@ compatibility: >-
   pioneer CLI, spectre CLI, and PR_ASSET_UPLOAD_TOKEN (or fallback image/video
   hosting).
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   author: "Sebastiano Poggi"
 ---
 
@@ -53,7 +53,7 @@ matching each tier description:
 | `roles.fast` — Coordinator / UI Shell *(optional)* | Fast lightweight tier | Setup, precheck, dispatching sub-reviewers and Pioneer, Initial Overview, `C`/`F`/`N`/`D`/`Q` triage, `§5` publishing. **Never read or grep codebase source files inline; route both `§1b` exploration and `§3` follow-up lookups to `roles.fast` (Coordinator reads only the tally and compact `gh` metadata).** |
 | `roles.fast` — Exploration & Fact-Finding | Fast lightweight tier | Parallel context gathering (`§1b` lookups plus all `§3` `Q`/free-form codebase questions such as legacy Swing handling). Never use for bug judgment. |
 | `roles.bug_hunters` — Full-Spectrum & 4-Slice Sub-Reviewers | Deep bug-hunting tier | Deep behavioral/dataflow analysis, API/compat critique, Swing parity, test quality, and human-style lenses over the diff and gathered facts. |
-| `roles.frontier_reviewers` — Mandatory Pioneer Filter | Top reasoning tier *(distinct model family from the active `bug_hunters` model)* | Mandatory false-positive filter over **100%** of candidate bugs before visual repro or triage. Distinct family prevents self-confirmation bias. |
+| `roles.frontier_reviewers` — Mandatory Pioneer Filter | Top reasoning tier *(distinct model family from the active `bug_hunters` model)* | Mandatory false-positive filter over **100%** of candidate bugs, repeat-cluster architectural synthesis, and isolated redesign counter-checks before visual repro or triage. Distinct family prevents self-confirmation bias. |
 | `roles.workhorses` — Draft Sanity Check *(optional)* | Standard workhorse tier | Fast pre-post `pioneer` pass (`--network inference`) over staged `§5` draft comments for vibes, clarity, logical contradictions, and cross-comment consistency before publishing. |
 | `roles.decision_models` — Anti-Slop Prose Gate *(optional)* | Structured classifier / decision tier | Optionally run `publish-spec` (`rock3r/publish-spec`) `scripts/judge-prose.mjs` + `references/prose-calibration.json` on `§3`/`§5` prose. Never use binary AI detectors. |
 
@@ -205,15 +205,31 @@ plus verified captures at the end of `§3` before `§5`.
      trust an unverified custom Bazel/Starlark claim without reading `.bzl`
      source). Downgrade unverified OS/monorepo-only claims to `[Unverified AI
      find]` and state what was not checked.
-   - Bundle Low/Nit Kotlin style items into one compact note rather than
-     drowning design feedback.
-4. **Plain-English translation & pre-flight lint:**
+   - Group only exact mechanical repeats of the exact same pattern (e.g., all
+     redundant `@OptIn` markers); never bundle unrelated cleanups across files
+     into a single grab-bag note.
+4. **Systemic cluster check & adversarial redesign counter-check:**
+   - **Repeat-cluster / whack-a-mole tripwire:** After cross-referencing prior
+     review rounds (`§1b.1`) and surviving candidates, flag a **Systemic
+     Cluster** whenever `>= 2` rounds patch the same class/state boundary (e.g.,
+     wrap/unwrap or invalidation loops), `2+` findings share one root
+     mechanism, or a proposed fix adds another special-case origin flag/branch.
+   - Trace the whole mechanism end-to-end across all call orders and sibling
+     paths in `HEAD` (hunting for latent same-class bugs and canonical
+     redesign options) rather than proposing one more single-case guard.
+   - **Mandatory redesign counter-check:** Before finalizing or recommending
+     any architectural redesign (in `§1b`, `§3`, or `§5`), run an isolated
+     distinct-family counter-check (e.g., `pioneer` or separate `roles.frontier_reviewers`
+     agent) explicitly tasked with **disproving** the design across precedence,
+     chained orderings, round-trips, and serialization.
+5. **Plain-English translation & pre-flight lint:**
    - Before `§2`/`§3`, translate every surviving finding into outcome-first
      plain English (`What` -> `Why` -> `Where`) with a compact code slice—never
-     paste raw analyzer shorthand or boolean predicates into `§3`. Optionally
-     check drafts with `python3 "$SKILL_PATH/scripts/jewel-review-lint.py"
-     --mode triage|comment|spectre`.
-5. **Frontloaded single-runner Spectre visual repro:**
+     paste raw analyzer shorthand or boolean predicates into `§3`, and never
+     strip backticks off real Kotlin identifiers to fake a lower backtick
+     count. Optionally check drafts with
+     `python3 "$SKILL_PATH/scripts/jewel-review-lint.py" --mode triage|comment|spectre`.
+6. **Frontloaded single-runner Spectre visual repro:**
    - For every surviving suspect whose failure changes rendered pixels
      (regardless of severity, including non-UI helpers), run **one** batched
      Spectre runner before `§2`/`§3` starts, following
@@ -234,11 +250,12 @@ Issue Triage:
    `jewel-pr-precheck.py`, CI blind spots (`MavenArtifactsBuilderTest`,
    `JewelMavenArtifacts.kt` / `jpackage`, `| tee`, Ultimate `.agents/`,
    SafePush I18N / no-`runCatching`, Windows Bazel), and Author-AI Slop signals.
-4. **Reviewer handbook, `master` drift & sibling PR summary:** Matching
+4. **Handbook, `master` drift, sibling PRs & systemic clusters:** Matching
    Swing/IJPL equivalents, Bridge vs. Standalone constraints, intentional
-   trade-offs, and relevant hits from the upfront `merge-base..master` drift +
-   open/`APPROVED` sibling PR scan (separating real duplicate/API conflicts from
-   non-blocking **merge-order coordination FYIs**).
+   trade-offs, any **Repeat-Cluster / Systemic Smell** grouping related rounds
+   or candidates sharing one root flaw, and relevant hits from the upfront
+   `merge-base..master` drift + open/`APPROVED` sibling PR scan (separating real
+   duplicate/API conflicts from non-blocking **merge-order coordination FYIs**).
 5. **Next-step prompt:** State how many validated suspects (and verified
    Spectre captures) are ready for one-by-one triage when the user is ready.
 
@@ -271,18 +288,24 @@ Issue Triage:
     `start_line..line` range. Keep file/line citations strictly on `Anchor:`.
   - **Behavior & impact (`What` -> `Why` -> `Where`):** Lead with 1–2
     plain-English sentences on caller/user impact (`<= 3–4` inline backticks in
-    prose body, `0–1` in title, never backtick plain numbers/booleans/log levels,
-    zero raw `<svg>`), paired **by default** with a compact fenced
-    `kotlin`/`suggestion` slice (when code mechanics/fixes are discussed) and/or
+    prose body, `0–1` in title—rewrite simply rather than stripping backticks
+    off real Kotlin identifiers, never backtick plain numbers/booleans/log
+    levels, zero raw `<svg>`), paired **by default** with a compact fenced
+    `kotlin` slice showing the **exact current PR code** (`Before`) and/or
     Mermaid/Spectre visual (for scaling math, layer chains, or pixel diffs).
+    Whenever also showing a suggested `After` code block outside `§5`, place it
+    in a **separate** fenced block explicitly labeled `Current (PR):` vs.
+    `Suggested after:`—never drop an `"After"` rewrite into an unlabeled snippet.
     Embed local Spectre captures inline on their own line with `![alt](path)`,
     never as a `[file.png](path)` link on `Anchor:`, following
     [references/review-style.md](references/review-style.md).
   - **Mandatory `Suggested fix`:** Include an explicit **`Suggested fix`** (or
-    concrete options when trade-offs are ambiguous), prepared upfront before
-    `§2`/`§3` starts. Never offer *"or document the broken
-    behavior/limitation"* as an escape-hatch alternative unless an upstream or
-    intentional API constraint genuinely blocks fixing it.
+    clearly numbered options when trade-offs exist or a Systemic Cluster
+    fired—never announce "2 options" while presenting only one), prepared upfront
+    before `§2`/`§3` starts and counter-checked when proposing an architectural
+    redesign. Never offer *"or document the broken behavior/limitation"* as an
+    escape-hatch alternative unless an upstream or intentional API constraint
+    genuinely blocks fixing it.
 - **At the end of `§3` (before `§5`):** Re-present only items whose missing or
   redone Spectre visuals ran asynchronously in the background, together with
   their verified captures, so the user confirms every visual before `§5`.
@@ -336,7 +359,7 @@ space) during the review so scope, anchors, and wording stay consistent:
 
 ## Confirmed comments to draft
 ### 1. Title
-- Provenance: [AI find] / [Unverified AI find] / Human
+- Provenance: [AI find] / [Unverified AI find] / [AI+human find] / Human (+ optional **[Human insight]** redesign note)
 - File: linkified worktree path + line(s)
 - Anchor: `line` or `start_line..line` (verified in diff hunk)
 - Decision: Confirm / Follow-up / Nit (from user's `C`/`F`/`N` call only)
@@ -364,15 +387,19 @@ space) during the review so scope, anchors, and wording stay consistent:
     without concrete new value (no `+1` echoes), or convert it into a
     value-adding in-thread reply.
   2. Apply [references/review-style.md](references/review-style.md): prefix
-     `[AI find]` (or `[Unverified AI find]`) **when drafting or posting comments
-     to GitHub** whenever the core substance is AI-originated (drop it if the
-     user substantially reframed the comment or uncovered the primary issue).
-     Frame comment blocking/tone strictly from the user's `C`/`F`/`N` call in
+     `[AI find]` (or `[Unverified AI find]`, or `[AI+human find]` when started
+     from a human code-smell intuition) **when drafting or posting comments to
+     GitHub** whenever the core substance is AI-originated (drop it if the user
+     substantially reframed the comment or uncovered the primary issue, or use
+     `**[Human insight]**` on human-supplied architectural reframings). Frame
+     comment blocking/tone strictly from the user's `C`/`F`/`N` call in
      `§4`—never prefix `Nit:` or frame a `Confirm` (`C`) item as a nit based on
-     earlier internal ranking. Use Plain Technical English via
-     `rock3r/publish-spec` with optional `roles.decision_models`,
-     `suggestion`/`kotlin` blocks, Mermaid vs. uploaded visuals with zero raw
-     `<svg>`, and strict anchor placement rules.
+     earlier internal ranking. State smells and defects directly without timid
+     hedging. Since GitHub already displays the `Before` diff hunk above inline
+     comments, omit `// Before` snippets, put prose/questions first, and emit
+     apply-able, exact-anchor ```` ```suggestion ```` blocks **at the end** of
+     the comment alongside Plain Technical English (`rock3r/publish-spec`),
+     Mermaid/uploaded visuals (zero raw `<svg>`), and verified anchors.
   3. **No silent visual swaps:** Never swap a redone Spectre capture silently at
      `§5`; only visuals already presented and verified with the user may upload.
      Upload confirmed `.svg`/`.png`/`.webp` assets now using
@@ -389,7 +416,12 @@ space) during the review so scope, anchors, and wording stay consistent:
      Stage all inline comments and replies inside the authenticated reviewer's
      `PENDING` draft review (creating one if absent) and share the link:
      - **New diff threads:** `gh api graphql` `addPullRequestReviewThread` or
-       the REST pull-request draft review API.
+       the REST pull-request draft review API. Keep the top-level `review.body`
+       **empty** (never rehash inline comments); if there are PR-level
+       non-diff requests (e.g., release notes, PR description updates, or a
+       reading guide), surface them in chat or pass them at CLI submit rather
+       than relying on `PENDING` `review.body` (GitHub's UI drops staged
+       `PENDING` review bodies on submit).
      - **Replies to existing threads:** `gh api graphql`
        `addPullRequestReviewThreadReply(input: { pullRequestReviewId,
        pullRequestReviewThreadId, body })` so replies attach directly inside the

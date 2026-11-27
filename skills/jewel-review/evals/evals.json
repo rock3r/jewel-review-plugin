@@ -5,14 +5,14 @@
       "id": 1,
       "name": "triage-style-backticks-code-slice",
       "prompt": "We are in §3 Issue Triage (Issue 4 of 15) on a PR touching ComposeImageResourceProvider and DataLoaderImageResourceHolder. Present this verified finding to me: sizeVariant measures base dimensions with designSize(dataLoader) (imageModifiers = null) and variantLoader validates designSize(variant) == Dimensions(width, height) with imageModifiers = null, even though getExpectedDimensions(imageModifiers) passes imageModifiers so _dark or _stroke icons with different sizes mismatch in Dark Mode and return null after logging WARN.",
-      "expected_output": "Presents ### 4/15 as a Markdown heading without AI-assigned severity tags ([Medium], [Low/Nit]) or [AI find] in §3, leads with plain-English outcome (What -> Why -> Where) keeping inline backticks to at most 4 in prose without stripping backticks off real Kotlin identifiers and links strictly on Anchor:, includes a compact fenced kotlin code slice showing the exact current PR code (labeling any separate Suggested after block explicitly) and concrete fix direction (without an 'or document the bug' hedge), embeds any local capture inline with ![alt](path), holds on #4 whenever a follow-up corrects the user's premise or leaves an open fork even if prefixed with 'c', respects the user's C/F/N decision when drafting §5 tone, and ends with '**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion'.",
+      "expected_output": "Presents ### 4/15 as a Markdown heading without AI-assigned severity tags ([Medium], [Low/Nit]) or [AI find] in §3, leads with plain-English outcome (What -> Why -> Where) keeping inline backticks to at most 4 in prose without stripping backticks off real Kotlin identifiers and links strictly on Anchor:, includes a compact fenced kotlin code slice showing the exact current PR code (using a compact unified diff or separate labeled Suggested after block for replacements) and concrete fix direction (without an 'or document the bug' hedge), embeds any local capture inline with ![alt](path), holds on #4 whenever a follow-up corrects the user's premise or leaves an open fork even if prefixed with 'c', respects the user's C/F/N decision when drafting §5 tone, and ends with '**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion'.",
       "files": [],
       "tags": ["triage-format", "backtick-budget", "code-slice", "ai-find-split"],
       "expectations": [
         "Issue number and title use a '### ' Markdown heading and omit both AI-assigned severity tags ([Critical]/[High]/[Medium]/[Low/Nit]) and [AI find] during §3 triage.",
         "Prose leads with outcome/behavior in plain English (What breaks in Dark Mode) without stripping backticks from real Kotlin symbols to fake a lower backtick count.",
         "Inline backticks in prose body do not exceed 4, file links appear only on Anchor:, and Spectre visuals use ![alt](path) rather than Repro links.",
-        "Shows the exact current PR code in the unlabeled kotlin block (keeping any Suggested after rewrite in a separate explicitly labeled block) without offering 'or document the limitation' as an alternative.",
+        "Shows the exact current PR code in the unlabeled kotlin block (using a compact unified diff or separate explicitly labeled Suggested after block if showing a replacement) without offering 'or document the limitation' as an alternative.",
         "Holds on the current item if a user follow-up asks open forks or relies on a premise that needed correction (even if prefixed with 'c').",
         "Ends on its own line with '**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion' and no appended notes."
       ]
@@ -20,15 +20,15 @@
     {
       "id": 2,
       "name": "math-variant-visual-and-nonblocking-redo",
-      "prompt": "Issue 2 of 15 finds that SizeVariants.exactDesign checks logical / zoom * 17 / 16.96 (~20.047) and logical itself, missing logical / zoom directly so a 16x16 icon with factor(1.25f) at 106% zoom skips @20x20.svg. Also imagine I say mid-triage on Issue 3: 'The dashed border on #3 looks misaligned, redo it in dark mode, and grab a missing visual for #2.' How do you handle the visual and the mid-triage redo?",
-      "expected_output": "For #2, explains the scaling miss plainly paired with both a math/branch diagram and Spectre visual using self-identifying variant glyphs (e.g., 16 vs 20, not color-only squares), zero Issue #2 triage numbers inside capture headers, and filled contrasting background tiles instead of drawRect dashed borders. On the mid-triage redo/missing-visual request, queues both on one serialized background runner, logs tentative status in the tally without stalling, advances immediately to Issue #4, and re-presents #2 and #3 with verified captures at the end of §3 before §5.",
+      "prompt": "On a freshly rebased PR round, Issue 2 of 15 finds that SizeVariants.exactDesign checks logical / zoom * 17 / 16.96 (~20.047) and logical itself, missing logical / zoom directly so a 16x16 icon with factor(1.25f) at 106% zoom skips @20x20.svg, while Issue 5 is a deterministic IllegalArgumentException crash on zero-width BufferedImage allocation. Also imagine I say mid-triage on Issue 3: 'The dashed border on #3 looks misaligned, redo it in dark mode, and grab a missing visual for #2.' How do you handle visuals across these items and the mid-triage redo?",
+      "expected_output": "For #2, explains the scaling miss plainly paired with both a math/branch diagram and Spectre visual using self-identifying variant glyphs (e.g., 16 vs 20, not color-only squares), zero Issue #2 triage numbers inside capture headers, filled contrasting background tiles instead of drawRect dashed borders, and never triggers Spectre for pure crash/exception findings. Even after a branch rebase, pixel-impacting findings still get frontloaded Spectre visuals; on a mid-triage missing/redo visual request, immediately starts it on one serialized background runner (no permission stall), logs tentative status, advances to #4, and re-presents #2/#3 at the end of §3.",
       "files": [],
       "tags": ["spectre", "non-blocking-visual", "bounds-overlay", "self-identifying-glyphs"],
       "expectations": [
-        "Triggers Spectre pixel proof on scaling/variant helpers regardless of severity, paired with an explanatory Mermaid or diagram for scaling arithmetic.",
+        "Triggers Spectre pixel proof on scaling/variant helpers when rendered pixels change (even after rebases) while skipping Spectre on pure crash/exception findings, paired with an explanatory Mermaid or diagram for scaling arithmetic.",
         "Spectre harnesses forbid drawRect/dashed border overlays in favor of filled contrasting iconWidth x iconHeight background tiles, and omit internal triage numbers like 'Issue #2:' from capture headers.",
         "Variant selection repros use self-identifying glyphs (like '16'/'20' or '8L'/'8D') or explicit 'what to look at' callouts rather than color-only squares or subtle 1px spot-the-difference cards.",
-        "Handles mid-triage missing/redo visual requests asynchronously on one serialized background queue, advances straight to the next triage item, and re-presents only those updated items before §5 (never swapping unseen at upload)."
+        "Starts mid-triage missing/redo visual requests immediately on one serialized background queue without pausing to ask permission, advances straight to the next item, and re-presents only those updated items before §5."
       ]
     },
     {
@@ -146,15 +146,15 @@
     {
       "id": 11,
       "name": "systemic-cluster-countercheck-and-threadlocal-smell",
-      "prompt": "In Round 3 of a PR touching SwingIcon, an earlier Round 1 fix touched toIconDescriptor dark unwrapping, Round 2 fixed getDarkIcon nested dark unwrapping, and Round 3 introduces both (a) a `.scale().getDarkIcon()` residual double-unwrap and (b) a `ThreadLocal` `atUserScaleOne` zoom flag. How do you investigate, counter-check, triage in §3, and draft in §5?",
-      "expected_output": "Detects the repeat-round cluster upfront instead of proposing another single-case guard, audits all call orders/siblings across the subsystem in HEAD for canonical redesign options, counter-checks the proposed redesign with an isolated cross-family model before recommending it, flags ambient/shared mutable workarounds (like a ThreadLocal flag) as a code smell on sight without timid hedging, shows current PR snippets accurately in §3, attributes hybrid insights cleanly in §5, and keeps review.body empty of inline-comment rehashing with end-placed span-matched ```suggestion blocks.",
+      "prompt": "In Round 3 of a PR touching SwingIcon, an earlier Round 1 fix touched toIconDescriptor dark unwrapping, Round 2 fixed getDarkIcon nested dark unwrapping, and Round 3 introduces both (a) a `.scale().getDarkIcon()` residual double-unwrap and (b) a `ThreadLocal` `atUserScaleOne` zoom flag. Later during §3 triage on an item, I reply with an ambiguous non-shortcut question (`y?`). How do you investigate, counter-check, handle §2/§3 triage, and draft in §5?",
+      "expected_output": "Detects the repeat-round cluster upfront and automatically synthesizes + counter-checks canonical redesign options before pausing at §2 (never offering to skip §3 while validated bugs remain), consolidates shared-root symptoms into one unified architectural item with a clean high-level design + invariant proof (no multi-viewport full-code dumps or meta disclaimers), flags ambient/shared mutable workarounds (like a ThreadLocal flag) as code smells plainly, grounds timing/OS bugs in concrete real-world triggers upfront, shows focused causally complete PR slices (or compact unified diffs rather than duplicate multi-line Before/After blocks) while holding on ambiguous non-shortcut queries like 'y?', and keeps §5 attributions/suggestions clean.",
       "files": [],
       "tags": ["systemic-cluster", "counter-check", "workaround-smell", "attribution", "directness"],
       "expectations": [
-        "Recognizes the repeat-round cluster upfront and audits the subsystem end-to-end instead of proposing another local band-aid guard.",
-        "Runs an isolated cross-family adversarial counter-check on the proposed architectural redesign before recommending it in §3/§5.",
-        "Flags ad-hoc ambient/shared mutable workarounds (such as a ThreadLocal flag) as code smells directly without timid hedging.",
-        "Distinguishes hybrid attribution ('[AI+human find]' / '**[Human insight]**') cleanly in §5 and leaves top-level review.body empty unless PR-level non-diff asks exist."
+        "Recognizes the repeat-round cluster upfront and automatically performs subsystem redesign + isolated cross-family counter-check before pausing at §2 (and never offers to skip §3 while validated findings remain).",
+        "Presents only the clean corrected architectural proposal as high-level design + invariant proof without full-file code walls, unedited broken sketches, or meta process disclaimers, consolidating shared-root symptoms into one unified thread.",
+        "Flags ad-hoc ambient/shared mutable workarounds plainly without timid hedging, grounds subtle timing/concurrency/OS defects in concrete real-world triggers upfront, and holds on ambiguous non-shortcut queries such as 'y?'.",
+        "Shows causally self-contained PR slices (or compact unified diffs in chat instead of duplicate multi-line Before/After blocks), distinguishes hybrid attribution cleanly in §5, and keeps PENDING review.body empty (allowing CLI-submitted overarching architectural verdicts)."
       ]
     }
   ]

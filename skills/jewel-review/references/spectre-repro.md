@@ -26,22 +26,31 @@ whose failure changes **rendered pixels**, including:
 - Run repros across **all severities** (including `Low/Nit`) when rendered
   pixels are affected.
 
+**When NOT to trigger:**
+
+- **Never** launch Spectre for deterministic runtime crashes, thrown exceptions
+  (`IllegalArgumentException`, `NPE`), or backend logic failures that do not
+  render misaligned/wrong pixels—screenshots of mock error boxes add noise where a
+  unit test or focused code slice is clearer.
+
 ---
 
 ## 2. Frontloaded Execution & Background Triage Queue
 
-- **Frontload before triage:** Run Spectre after Pioneer filtering and
-  **before** `§2`/`§3` starts so triage never stalls between one find and the
-  next.
+- **Frontload before triage (even after branch rebases):** Run Spectre after
+  Pioneer filtering and **before** `§2`/`§3` starts so triage never stalls
+  between one find and the next—do not skip upfront visual repros merely because
+  a PR rebased onto a newer base commit.
 - **One batched runner only:** Launch **one** sequential/batched Spectre runner
   covering all visual suspects—never parallel Spectre instances on
   `out/worktrees/review-<pr>`, which collide on Gradle/Bazel build locks and
   desktop windows/focus.
-- **Non-blocking mid-triage requests:** If the user requests a missing visual
-  or asks to redo a broken capture during `§3`, enqueue it onto the **one
-  serialized background runner**, log the tentative call or `Hold pending
-  visual` in `§4`, and advance straight to the next triage item. Re-present only
-  those queued items plus verified captures at the end of `§3` before `§5`.
+- **Immediate background launch on mid-triage requests:** If the user asks for a
+  missing visual or requests a redo during `§3`, start it immediately onto the
+  **one serialized background runner** without pausing to ask permission first,
+  log the tentative call or `Hold pending visual` in `§4`, and advance straight
+  to the next triage item. Re-present only those queued items plus verified
+  captures at the end of `§3` before `§5`.
 - **Ban silent `§5` visual swaps:** Never swap a redone capture silently at `§5`;
   every asset uploaded in `§5` must be shown and confirmed first.
 

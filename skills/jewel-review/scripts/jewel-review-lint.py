@@ -43,11 +43,21 @@ FENCED_BLOCK_RE = re.compile(
 )
 AI_TAG_RE = re.compile(r"\[(?:unverified\s+ai|ai(?:\+human)?)\s+find\]", re.IGNORECASE)
 CANONICAL_AI_PREFIXES = ("[AI find]", "[Unverified AI find]", "[AI+human find]")
-SUGGESTED_SECTION_START_RE = re.compile(
-    r"^\s*(?:\*\*|__)?Suggested\s+(?:fix|options)\s*:(?:\*\*|__)?",
-    re.IGNORECASE | re.MULTILINE,
-)
-PROMPT_STOP_RE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*C\*\*onfirm\b|Confirm,\s+Confirm\b|\*\*C\*\*\s+[—-])")
+def _label_re(core: str, *, line_only: bool = False) -> re.Pattern[str]:
+    wrap = r"(?:[*_`]{1,2})"
+    tail = r"\s*$" if line_only else ""
+    return re.compile(
+        rf"^\s*(?:[-*+]\s+)?{wrap}*{core}{wrap}*\s*:{wrap}*{tail}",
+        re.IGNORECASE | re.MULTILINE,
+    )
+
+
+SUGGESTED_SECTION_START_RE = _label_re(r"Suggested\s+(?:fix|options)")
+ANCHOR_LINE_RE = _label_re(r"Anchor")
+SLICE_LABEL_RE = _label_re(r"(?:Current(?:\s*\(PR\))?|Suggested\s+after)", line_only=True)
+ISSUE1_LEGEND_START_RE = re.compile(r"^\s*[-*+]\s+\*\*C\*\*\s+[—–-]")
+PROMPT_STOP_RE = re.compile(r"^\s*(?:[-*+]\s+)?(?:\*\*C\*\*onfirm\b|Confirm,\s+Confirm\b|\*\*C\*\*\s+[—–-])")
+LIST_ITEM_SPLIT_RE = re.compile(r"(?m)^(?=[ \t]*(?:[-*+]|\d+\.)\s+)")
 INLINE_BACKTICK_RE = re.compile(r"`[^`\n]+`")
 PROSE_FILE_LINK_RE = re.compile(
     r"\[[^\]]+\.(?:kt|kts|java|bzl|xml|py|mjs|md)(?:[^\]]*)\]\([^)]+\)|\b[A-Za-z0-9_]+\.(?:kt|kts|java)(?::\d+|#L\d+)\b"
@@ -97,6 +107,37 @@ def _extract_fenced_blocks(text: str) -> tuple[str, List[tuple[str, str, int]]]:
     return stripped, blocks
 
 
+def _check_backtick_budget(
+    prose_text: str,
+    max_per_unit: int,
+    errors: List[str],
+    *,
+    triage_mode: bool = False,
+) -> None:
+    unit_idx = 0
+    for block in re.split(r"\n\s*\n", prose_text):
+        if not block.strip() or block.lstrip().startswith(">"):
+            continue
+        if re.search(r"(?m)^[ \t]*(?:[-*+]|\d+\.)\s+", block):
+            chunks = [c for c in LIST_ITEM_SPLIT_RE.split(block) if c.strip()]
+        else:
+            chunks = [block]
+        for chunk in chunks:
+            unit_idx += 1
+            bt = INLINE_BACKTICK_RE.findall(chunk)
+            if len(bt) > max_per_unit:
+                if triage_mode:
+                    errors.append(
+                        f"Too many inline backticks in prose paragraph {unit_idx} ({len(bt)} > {max_per_unit}); "
+                        f"rewrite simply instead of stripping backticks from real identifiers: {bt[:6]}..."
+                    )
+                else:
+                    errors.append(
+                        f"Paragraph {unit_idx} exceeds inline backtick budget ({len(bt)} > {max_per_unit}); "
+                        "rewrite simply instead of stripping backticks from real identifiers."
+                    )
+
+
 def lint_triage(
     text: str,
     *,
@@ -144,26 +185,30 @@ def lint_triage(
             )
     prose_lines: List[str] = []
     in_suggested = False
+    in_legend = False
     for ln in stripped.splitlines():
         s = ln.strip()
-        if s == COMPACT_PROMPT_LINE or PROMPT_STOP_RE.match(ln):
+        if s == COMPACT_PROMPT_LINE or ISSUE1_LEGEND_START_RE.match(ln):
+            in_suggested = False
+            in_legend = bool(ISSUE1_LEGEND_START_RE.match(ln))
+            continue
+        if in_legend:
+            if HEADER_RE.match(ln):
+                in_legend = False
+            else:
+                continue
+        if PROMPT_STOP_RE.match(ln):
             in_suggested = False
             continue
         if SUGGESTED_SECTION_START_RE.match(ln):
             in_suggested = True
             continue
-        if in_suggested or ln.lstrip().startswith("Anchor:") or HEADER_RE.match(ln):
+        if in_suggested or ANCHOR_LINE_RE.match(ln) or SLICE_LABEL_RE.match(ln) or HEADER_RE.match(ln):
             continue
         prose_lines.append(ln)
     prose_body = "\n".join(prose_lines)
 
-    backticks = INLINE_BACKTICK_RE.findall(prose_body)
-    if len(backticks) > max_inline_backticks:
-        errors.append(
-            f"Too many inline backticks in prose ({len(backticks)} > {max_inline_backticks}); "
-            "rewrite simply instead of stripping backticks from real identifiers: "
-            f"{backticks[:6]}..."
-        )
+    _check_backtick_budget(prose_body, max_inline_backticks, errors, triage_mode=True)
 
     plain_num_bt = BACKTICK_PLAIN_NUM_RE.findall(prose_body)
     if plain_num_bt:
@@ -233,15 +278,7 @@ def lint_comment(
             errors.append("Place ```suggestion blocks at the very end of the GitHub comment (after prose and questions).")
             break
 
-    for idx, para in enumerate(re.split(r"\n\s*\n", stripped), start=1):
-        if para.lstrip().startswith(">"):
-            continue
-        bt = INLINE_BACKTICK_RE.findall(para)
-        if len(bt) > max_backticks_per_paragraph:
-            errors.append(
-                f"Paragraph {idx} exceeds inline backtick budget ({len(bt)} > {max_backticks_per_paragraph}); "
-                "rewrite simply instead of stripping backticks from real identifiers."
-            )
+    _check_backtick_budget(stripped, max_backticks_per_paragraph, errors, triage_mode=False)
     return errors
 
 
@@ -357,15 +394,35 @@ class LintTests(unittest.TestCase):
 
         unverified_triage = (
             "### 1/5 — [Unverified] Windows path separator assertion fails\n\n"
-            "Anchor: [PathTest.kt](file:///tmp/PathTest.kt#L12)\n\n"
+            "**`Anchor:`** [PathTest.kt](file:///tmp/PathTest.kt#L12)\n\n"
             "Could not run on Windows locally; serializing paths with `toString()` leaks backslashes.\n\n"
+            "`Current (PR):`\n\n"
             "```kotlin\n"
             "assertEquals(expected, path.invariantSeparatorsPathString)\n"
             "```\n\n"
-            "Suggested fix: Compare normalized path strings in the test assertion.\n\n"
-            "- **C** — Confirm\n- **F** — Follow-up\n- **N** — Nit\n- **D** — Drop\n- **Q** — Question"
+            "**Suggested fix**: Compare normalized path strings in the test assertion.\n\n"
+            "- **C** — Confirm: Add to draft review.\n"
+            "- **F** — Confirm Follow-up: Frame as follow-up.\n"
+            "- **N** — Nit: Add as non-blocking `Nit:`.\n"
+            "- **D** — Drop: Discard.\n"
+            "- **Q** — Question:\n"
+            "verification check (routing to a `roles.fast` fact-finder or Pioneer).\n"
+            "_(Free-form replies are always welcome.)_"
         )
         self.assertEqual([], lint_triage(unverified_triage))
+
+        unified_cluster_triage = (
+            "### 1/1 — Canonical state eliminates scaling drift across helpers\n\n"
+            "**Anchor**: [LayerLayout.kt](file:///tmp/LayerLayout.kt#L10)\n\n"
+            "Pre-baking runtime scaling flags causes `CompoundSize` and `render` to diverge.\n\n"
+            "- `fitArea` with `relative` measures scaled while painting unscaled.\n"
+            "- `fillArea` computes `original / area` instead of `area / original`.\n"
+            "- `SwingIcon` drops `iconScale` inside `FillAreaScale` chains.\n\n"
+            "```kotlin\nval factor = area / original\n```\n\n"
+            "Suggested options:\n1. Evaluate sizes directly against `ScalingContext`.\n\n"
+            "- **C** — **F** — **N** — **D** — **Q**"
+        )
+        self.assertEqual([], lint_triage(unified_cluster_triage))
 
     def test_comment_and_spectre_checks(self) -> None:
         self.assertTrue(lint_comment("Use <svg><rect/></svg>\n\n[AI find]", expect_ai_find=True))
@@ -379,9 +436,18 @@ class LintTests(unittest.TestCase):
         self.assertEqual(
             [],
             lint_comment(
-                "[AI+human find] Using a `ThreadLocal` here is a code smell and risks a zoom race.",
+                "[AI+human find] Canonical state fixes these cases:\n\n"
+                "- Keep `ScaleModifier` and `DarkModifier` separate.\n"
+                "- Evaluate `MeasurePass` per `ScalingContext` cleanly.\n"
+                "- Remove `CompoundSize` wrapper flags from `LayerLayout`.",
                 expect_ai_find=True,
             ),
+        )
+        self.assertTrue(
+            any(
+                "inline backtick budget" in e
+                for e in lint_comment("- Overloaded `a`, `b`, `c`, `d`, `e` bullet.", expect_ai_find=False)
+            )
         )
         self.assertEqual(
             [],

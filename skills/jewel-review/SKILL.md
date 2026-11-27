@@ -11,7 +11,7 @@ compatibility: >-
   pioneer CLI, spectre CLI, and PR_ASSET_UPLOAD_TOKEN (or fallback image/video
   hosting).
 metadata:
-  version: "1.2.1"
+  version: "1.3.0"
   author: "Sebastiano Poggi"
 ---
 
@@ -62,14 +62,16 @@ matching each tier description:
 > summaries.
 
 **Frontload all automated work:** `roles.fast` exploration, `roles.bug_hunters`
-analysis, `roles.frontier_reviewers` Pioneer filtering, single-runner Spectre
-visual reproduction, Plain-English translation, and each surviving item's
-**`Suggested fix`** (or concrete options) must **all finish before `§2`/`§3`
-starts**. Never stall between items during triage; if the user requests a
-missing visual or asks to redo a broken capture in `§3`, queue it onto the **one
-serialized background runner**, log the tentative call or `Hold pending visual`
-in `§4`, advance immediately to the next item, and re-present only those items
-plus verified captures at the end of `§3` before `§5`.
+analysis, `roles.frontier_reviewers` Pioneer filtering, automatic Systemic
+Cluster redesign + counter-checks, single-runner Spectre visual reproduction,
+Plain-English translation, and each surviving item's **`Suggested fix`** (or
+counter-checked redesign options) must **all finish before `§2`/`§3` starts**.
+Never stall between items during triage; if the user requests a missing visual
+or asks to redo a broken capture in `§3`, start it immediately onto the **one
+serialized background runner** (do not pause to ask permission first), log the
+tentative call or `Hold pending visual` in `§4`, advance immediately to the
+next item, and re-present only those items plus verified captures at the end of
+`§3` before `§5`.
 
 ---
 
@@ -200,7 +202,9 @@ plus verified captures at the end of `§3` before `§5`.
 3. **Mandatory cross-family `roles.frontier_reviewers` filter (`pioneer` CLI):**
    - Pass **100%** of candidate findings through `pioneer` on the latest
      `roles.frontier_reviewers` model from a **distinct model family** than the
-     active `roles.bug_hunters` model.
+     active `roles.bug_hunters` model, defaulting to **`medium`** reasoning effort
+     and non-failing providers so multi-file reviews finish reliably without
+     exhaustive-effort timeouts.
    - Every surviving `[AI find]` must include a concrete trigger path (never
      trust an unverified custom Bazel/Starlark claim without reading `.bzl`
      source). Downgrade unverified OS/monorepo-only claims to `[Unverified AI
@@ -208,7 +212,7 @@ plus verified captures at the end of `§3` before `§5`.
    - Group only exact mechanical repeats of the exact same pattern (e.g.,
      identical cleanup or annotation omissions across siblings); never bundle
      unrelated cleanups across files into a single grab-bag note.
-4. **Systemic cluster check & adversarial redesign counter-check:**
+4. **Systemic cluster redesign & adversarial counter-check *(before `§2`)*:**
    - **Repeat-cluster / whack-a-mole tripwire:** After cross-referencing prior
      review rounds (`§1b.1`) and surviving candidates, flag a **Systemic
      Cluster** whenever `>= 2` rounds patch edge cases on the same class or
@@ -216,23 +220,35 @@ plus verified captures at the end of `§3` before `§5`.
      keep layering compensatory special-case flags/branches.
    - Trace the whole mechanism end-to-end across call orders, edge interactions,
      and sibling paths in `HEAD` (hunting for latent same-class bugs and
-     canonical redesign options) rather than proposing one more local guard.
+     synthesizing canonical redesign options) **automatically before pausing at
+     `§2`**—never defer the systemic redesign step until the user asks.
    - **Mandatory redesign counter-check:** Before finalizing or recommending
-     any architectural redesign (in `§1b`, `§3`, or `§5`), run an isolated
-     distinct-family counter-check (e.g., `pioneer` or separate `roles.frontier_reviewers`
-     agent) explicitly tasked with **disproving** the design across ordering,
-     state transitions, edge cases, API compatibility, and lifecycle invariants.
+     any architectural redesign (whether triggered by a cluster in `§1b` or
+     requested in `§3`/`§5`), run an isolated distinct-family counter-check
+     (e.g., `pioneer` or separate `roles.frontier_reviewers` agent) explicitly
+     tasked with **disproving** the design across ordering, state transitions,
+     edge cases, API compatibility, and lifecycle invariants.
+   - **Clean output only (no code dumps or meta disclaimers):** Verify full
+     implementation feasibility internally during the counter-check, fold all
+     counter-check corrections straight into one validated design, and pitch a
+     concise **high-level architecture + invariant proof** (compact signature
+     sketches at most—never multi-viewport full-file patch code, broken
+     unedited drafts, internal tracker IDs, or process disclaimers). Consolidate
+     shared-root cluster symptoms as concrete proofs inside **one unified
+     architectural item/thread** rather than inviting piecemeal guards.
 5. **Plain-English translation & pre-flight lint:**
    - Before `§2`/`§3`, translate every surviving finding into outcome-first
-     plain English (`What` -> `Why` -> `Where`) with a compact code slice—never
-     paste raw analyzer shorthand or boolean predicates into `§3`, and never
-     strip backticks off real Kotlin identifiers to fake a lower backtick
-     count. Optionally check drafts with
+     plain English (`What` -> `Why` -> `Where`, anchoring non-obvious timing,
+     concurrency, or OS triggers with a concrete real-world scenario upfront)
+     paired with a focused code slice—never paste raw analyzer shorthand or
+     boolean predicates into `§3`, and never strip backticks off real Kotlin
+     identifiers to fake a lower backtick count. Optionally check drafts with
      `python3 "$SKILL_PATH/scripts/jewel-review-lint.py" --mode triage|comment|spectre`.
 6. **Frontloaded single-runner Spectre visual repro:**
-   - For every surviving suspect whose failure changes rendered pixels
-     (regardless of severity, including non-UI helpers), run **one** batched
-     Spectre runner before `§2`/`§3` starts, following
+   - For every surviving suspect whose failure changes **rendered pixels**
+     (skipping deterministic crashes, thrown exceptions, or mock error-text
+     boxes), run **one** batched Spectre runner before `§2`/`§3` starts—even
+     after a branch rebase—following
      [references/spectre-repro.md](references/spectre-repro.md).
 
 ---
@@ -257,7 +273,9 @@ Issue Triage:
    `merge-base..master` drift + open/`APPROVED` sibling PR scan (separating real
    duplicate/API conflicts from non-blocking **merge-order coordination FYIs**).
 5. **Next-step prompt:** State how many validated suspects (and verified
-   Spectre captures) are ready for one-by-one triage when the user is ready.
+   Spectre captures) are ready for one-by-one triage and pause for the user.
+   **Never offer to skip `§3` triage whenever `>= 1` validated suspect remains**
+   unless the user explicitly asks to skip.
 
 ---
 
@@ -268,10 +286,11 @@ Issue Triage:
 - **One distinct issue per triage item (ban grab-bag bundling):** You may group
   identical or near-identical occurrences of the exact same root defect across
   multiple locations (e.g., all `@AfterAll` hooks calling
-  `IconLoader.deactivate()`). **Never** bundle distinct findings into one
-  grab-bag item, even inside the same file or test suite, and **never** bundle a
-  non-blocking merge-order FYI into a defect item. Split distinct issues so each
-  gets its own anchor and `C`/`F`/`N`/`D`/`Q` call.
+  `IconLoader.deactivate()`) or shared-root Systemic Cluster symptoms backing
+  one unified architectural redesign (`§1b.4`). **Never** bundle distinct
+  unrelated findings into one grab-bag item, even inside the same file or test
+  suite, and **never** bundle a non-blocking merge-order FYI into a defect item.
+  Split distinct issues so each gets its own anchor and `C`/`F`/`N`/`D`/`Q` call.
 - **Never expose internal tally IDs** (`Issue #N`, `Suspect #N`, `comment #7`)
   to the user or in GitHub comments.
 - Surface surviving suspects **one at a time**:
@@ -287,34 +306,42 @@ Issue Triage:
   - **`Anchor:`** Linkified local worktree file path and exact `nl -ba` line or
     `start_line..line` range. Keep file/line citations strictly on `Anchor:`.
   - **Behavior & impact (`What` -> `Why` -> `Where`):** Lead with 1–2
-    plain-English sentences on caller/user impact (`<= 3–4` inline backticks in
-    prose body, `0–1` in title—rewrite simply rather than stripping backticks
-    off real Kotlin identifiers, never backtick plain numbers/booleans/log
-    levels, zero raw `<svg>`), paired **by default** with a compact fenced
-    `kotlin` slice showing the **exact current PR code** (`Before`) and/or
+    plain-English sentences on caller/user impact (`<= 3–4` inline backticks per
+    prose paragraph or bullet, `0–1` in title—rewrite simply rather than
+    stripping backticks off real Kotlin identifiers, never backtick plain
+    numbers/booleans/log levels, zero raw `<svg>`). Ground non-obvious timing, concurrency, or OS
+    triggers in a brief concrete real-world scenario upfront so it does not read
+    like a theoretical edge case. Pair **by default** with a compact fenced
+    `kotlin` slice showing the **exact current PR code** (`Before`) around the
+    causal link—never glue disconnected helpers with `...` where the causal hop
+    disappears (use two tiny labeled sub-slices when cross-file)—and/or
     Mermaid/Spectre visual (for scaling math, layer chains, or pixel diffs).
-    Whenever also showing a suggested `After` code block outside `§5`, place it
-    in a **separate** fenced block explicitly labeled `Current (PR):` vs.
-    `Suggested after:`—never drop an `"After"` rewrite into an unlabeled snippet.
+    Whenever also showing a proposed replacement outside `§5`, avoid duplicating
+    two large `Current (PR):` / `Suggested after:` blocks that force a manual
+    spot-the-difference: keep current slices tight (`<= ~6` lines) and use a
+    compact unified ```` ```diff ```` (`-`/`+`) slice for multi-line edits.
     Embed local Spectre captures inline on their own line with `![alt](path)`,
     never as a `[file.png](path)` link on `Anchor:`, following
     [references/review-style.md](references/review-style.md).
   - **Mandatory `Suggested fix`:** Include an explicit **`Suggested fix`** (or
     clearly numbered options when trade-offs exist or a Systemic Cluster
     fired—matching the stated count cleanly), prepared upfront before `§2`/`§3`
-    starts and counter-checked when proposing an architectural redesign. Never
-    offer *"or document the broken behavior/limitation"* as an
-    escape-hatch alternative unless an upstream or intentional API constraint
-    genuinely blocks fixing it.
+    starts and presented at a high level with invariant proof when proposing an
+    architectural redesign (never pages of full-file patch code). Never offer
+    *"or document the broken behavior/limitation"* as an escape-hatch
+    alternative unless an upstream or intentional API constraint genuinely
+    blocks fixing it.
 - **At the end of `§3` (before `§5`):** Re-present only items whose missing or
   redone Spectre visuals ran asynchronously in the background, together with
   their verified captures, so the user confirms every visual before `§5`.
 - **Decision prompt (5 shortcuts, standalone line, hold on unsettled forks):**
-  - Advance past an item only once the user gives a clean decision with no open
-    questions. If they ask a probing question, request code, or pair `c`/`f`/`n`
-    with a hypothesis (`"c, it's because X, right?"`), hold on the current item
-    (without surfacing the next one) whenever your reply corrects or qualifies
-    their premise or leaves an unsettled A/B choice.
+  - Advance past an item **only** when the user gives an explicit `C`/`F`/`N`/`D`
+    decision (or unambiguous equivalent prose) with no open questions. **Never**
+    treat ambiguous shorthand outside the 5 letters (such as `y` meaning
+    *"why"* rather than Confirm, or a missing-proof question) as confirmation;
+    hold on the current item whenever your reply answers a missing-proof
+    question, corrects or qualifies a premise (`"c, it's because X, right?"`),
+    or leaves an A/B choice open.
 
   - Keep the decision prompt standalone on its own line (no redundant inline
     shortcut list inside the preceding sentence), and always print the **full
@@ -416,12 +443,16 @@ space) during the review so scope, anchors, and wording stay consistent:
      Stage all inline comments and replies inside the authenticated reviewer's
      `PENDING` draft review (creating one if absent) and share the link:
      - **New diff threads:** `gh api graphql` `addPullRequestReviewThread` or
-       the REST pull-request draft review API. Keep the top-level `review.body`
-       **empty** (never rehash inline comments); if there are PR-level
-       non-diff requests (e.g., release notes, PR description updates, or a
-       reading guide), surface them in chat or pass them at CLI submit rather
-       than relying on `PENDING` `review.body` (GitHub's UI drops staged
-       `PENDING` review bodies on submit).
+       the REST pull-request draft review API. Leave the top-level `review.body`
+       **empty** on `PENDING` reviews (GitHub's UI drops staged `PENDING` review
+       bodies on submission, and inline threads should never be rehashed);
+       reserve `review.body` strictly for non-diff PR asks (release notes,
+       reading guide) or a single overarching architectural verdict submitted
+       directly via `gh pr review --body-file` (or pasted by the user at UI
+       submit). Note that on fork PRs where the reviewer lacks collaborator
+       permissions, neither `resolveReviewThread` nor `unresolveReviewThread` is
+       permitted—leave already-resolved fixed threads quiet unless an active
+       follow-up is genuinely needed.
      - **Replies to existing threads:** `gh api graphql`
        `addPullRequestReviewThreadReply(input: { pullRequestReviewId,
        pullRequestReviewThreadId, body })` so replies attach directly inside the

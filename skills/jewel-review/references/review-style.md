@@ -116,25 +116,37 @@ Apply **`What` (outcome first) -> `Why` -> `Where` (compact code slice)** to
 
 - **Hard inline backtick budget & plain-English outcome first:** Lead with 1–2
   plain-English sentences stating what breaks for callers or users and why.
-  Keep inline backticks to **`<= 3–4` spans in prose body** and **`0–1` in the
-  title** by writing simpler sentences and moving multi-symbol details into code
-  blocks—**never strip backticks off real Kotlin identifiers just to beat the
-  counter**, and **never wrap plain numbers (`20x20`), booleans, or log levels
-  in backticks**. Never paste raw analyzer booleans or 10-identifier call chains
-  into prose.
+  Ground subtle timing, concurrency, or OS-dependent findings in a concrete
+  real-world trigger upfront so they clearly reflect practical impact. Keep
+  inline backticks to **`<= 3–4` spans per prose paragraph or bullet** and
+  **`0–1` in the title** by writing simpler sentences and moving multi-symbol
+  details into code blocks—**never strip backticks off real Kotlin identifiers
+  just to beat the counter**, and **never wrap plain numbers (`20x20`),
+  booleans, or log levels in backticks**. Never paste raw analyzer booleans or
+  10-identifier call chains into prose.
 - **Keep file/line references on `Anchor:` only:** Do not litter prose with
   inline `:line` citations.
 - **Triage (`§3`) vs. GitHub (`§5`) code blocks:**
-  - **In `§3` chat triage (no GitHub diff visible):** Bare/unlabeled ```` ```kotlin ````
-    slices must **always** show the exact current PR code (`Before`). If you
-    also show a proposed replacement in chat, place it in a **separate** fenced
-    block explicitly labeled `Current (PR):` vs. `Suggested after:`.
+  - **In `§3` chat triage (no GitHub diff visible):** Keep bare/unlabeled
+    ```` ```kotlin ```` slices focused (`<= ~6` lines) around the exact current
+    PR code (`Before`) showing the causal link—never stitch disconnected blocks
+    with `...` where the causal hop vanishes (split into two tiny labeled blocks
+    when cross-file). When showing a multi-line replacement in chat, prefer a
+    compact unified ```` ```diff ```` (`-`/`+`) block over two duplicate
+    full-function blocks, and if keeping two small blocks (`1–3` lines), label
+    them `Current (PR):` vs. `Suggested after:`.
+  - **Architectural proposals (`§3` & `§5`):** Pitch the clean, counter-checked
+    redesign as a concise **high-level architecture + boundary invariants +
+    proof** (short signature sketches at most)—never multi-viewport full-file
+    patch code, broken unedited drafts, internal tracker IDs, or process
+    disclaimers. Consolidate shared-root Systemic Cluster symptoms into one
+    unified architectural thread instead of scattering per-symptom comments.
   - **In `§5` GitHub inline comments (diff hunk already visible above):** Never
     duplicate `// Before` slices. Put your explanation and closing question/ask
     **above** the code, and place an indented, directly apply-able ```` ```suggestion ````
     block **at the very end** whenever proposing a clean replacement over an
     exact `start_line..line` anchor (for multi-spot or structural redesigns, use
-    a prose ask or ```` ```kotlin ```` sketch instead).
+    a prose ask or short signature sketch instead).
 
 ### Word-Salad vs. Plain-English Examples
 
@@ -262,10 +274,13 @@ verbatim for ```` ```suggestion ```` blocks:
      ```` ```suggestion ```` block **at the very end** of the comment (below
      the prose/question).
 3. **Top-level `review.body`:**
-   - Keep the top-level review body **empty**—never rehash inline comments in a
-     summary list. Only include non-diff PR-level asks (release-notes fixes,
-     reading guide, PR description updates), surfaced in chat or CLI submit
-     since GitHub's UI drops staged `PENDING` `review.body` on submission.
+   - Leave the top-level review body **empty** on `PENDING` reviews and
+     inline-only passes—never rehash inline comments in a summary list, and note
+     that GitHub's UI drops staged `PENDING` `review.body` on submission anyway.
+   - Reserve top-level `review.body` strictly for PR-level non-diff asks
+     (release-notes fixes, reading guide) or a single consolidated overarching
+     architectural verdict submitted via CLI `gh pr review --body-file` (or
+     pasted by the user on submit).
 4. **Verify against numbered source, diff hunks & out-of-diff fallback:**
    - Check exact line numbers with `nl -ba <file>` on the PR head commit—never
      estimate from diff hunk headers.

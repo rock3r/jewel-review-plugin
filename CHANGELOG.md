@@ -3,6 +3,26 @@
 Each release version here matches `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and
 `skills/jewel-review/SKILL.md`.
 
+## 1.3.0
+
+- Automated **Systemic Cluster redesign & counter-check upfront before `§2`**: when `§1b.4` detects a repeat-patch
+  cluster, synthesize canonical redesign options, counter-check them privately across a distinct model family, fold in
+  all corrections cleanly, consolidate shared-root symptoms into one unified architectural item/thread, and pitch a
+  concise **high-level design + invariant proof** (no full-file patch code dumps or broken unedited drafts).
+- Refined **`§1b`, `§2`, `§3`, and Spectre triggers** (`SKILL.md`, `spectre-repro.md`, `review-style.md`):
+  - Default `roles.frontier_reviewers` passes to `medium` reasoning effort and non-failing providers.
+  - Added an explicit **"When NOT to Trigger"** rule in `spectre-repro.md` §1 (never capture deterministic crashes,
+    exceptions, or mock error-text boxes); clarified branch rebases do not skip frontloaded visual repros, and
+    mid-triage missing-visual requests launch immediately onto the background runner.
+  - Banned offering to skip `§3` when validated suspects remain (`§2.5`), banned advancing on ambiguous non-shortcut
+    shorthand (`y` = *"why"*), grounded subtle timing/concurrency/OS defects in concrete real-world triggers upfront,
+    banned `...`-glued disconnected slices hiding causal hops, and preferred tight `Before` or compact unified
+    ```` ```diff ```` slices in chat over large duplicate `Current`/`Suggested fix` blocks.
+- Fixed **`jewel-review-lint.py`** false positives and tightened `§5` guidance: allowed bolded `**Anchor:**` lines,
+  excluded the full Issue #1 5-item legend (including `*(Free-form...)*` tail) from prose backtick budgets, checked
+  tight bullet lists item-by-item in both `--mode triage` and `--mode comment` rather than as one mega-paragraph, and
+  clarified CLI-submitted overarching `review.body` verdicts + fork-PR thread-resolve permissions.
+
 ## 1.2.1
 
 - Generalized `1.2.0` workflow, tone, ambient-state workaround smell, and style rules across `SKILL.md`,

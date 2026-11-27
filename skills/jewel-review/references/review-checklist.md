@@ -52,11 +52,11 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
     subsystem upfront.
   - **Repeat-patch / whack-a-mole clusters (`>= 2` rounds or shared state
     boundary):** Whenever successive rounds keep patching edge cases on the same
-    class or invariant (e.g., wrap/unwrap helpers, origin flags, invalidation
-    caches), stop proposing another local `if` guard—audit all call orders and
-    sibling paths in `HEAD` to fix the underlying state model canonically, and
-    adversarially counter-check any proposed redesign across a distinct model
-    before recommending it.
+    class or invariant, or fixes keep layering compensatory special-case flags,
+    stop proposing another local guard—audit the full subsystem across call
+    orders and sibling paths in `HEAD` to fix the underlying state model
+    canonically, and adversarially counter-check any proposed redesign across a
+    distinct model before recommending it.
   - Trace root cross-extension coupling (such as `gfm-tables`) before flagging
     downstream missing KDoc.
 - **Mandatory Sibling, Shared-Primitive, Key-Rename & Legacy-Test Sweep:**
@@ -210,10 +210,11 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   - `@Immutable` classes accepting `List`/`Map` must defensively copy
     (`.toList()`/`.toMap()`) in constructors (do not raise false alarms on
     nullable Compose holders like `InlineTextContent?`). Watch conditional
-    `content()` branches discarding subtree state, and flag any new
-    `ThreadLocal` flag or cache in IJPL/UI code on sight as a workaround smell
-    (non-reentrant state, `ClassLoader` retention, EDT/off-EDT races—pass
-    explicit context instead).
+    `content()` branches discarding subtree state, and flag ad-hoc
+    ambient/shared mutable workarounds (`ThreadLocal` flags, mutable singletons,
+    static caches) in IJPL/UI code on sight as code smells (non-reentrant state,
+    `ClassLoader` retention, cross-thread/EDT races—pass explicit context or
+    immutable state cleanly instead).
   - Verify `VerticalScrollbar` (hides thumb when content fits) and `Hoverable`
     (does not require focus) directly in Compose source before claiming behavior.
   - Check Markdown extensions for dropped no-op `TextContentRenderer`s and

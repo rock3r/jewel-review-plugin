@@ -11,7 +11,7 @@ compatibility: >-
   pioneer CLI, spectre CLI, and PR_ASSET_UPLOAD_TOKEN (or fallback image/video
   hosting).
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   author: "Sebastiano Poggi"
 ---
 
@@ -205,23 +205,23 @@ plus verified captures at the end of `§3` before `§5`.
      trust an unverified custom Bazel/Starlark claim without reading `.bzl`
      source). Downgrade unverified OS/monorepo-only claims to `[Unverified AI
      find]` and state what was not checked.
-   - Group only exact mechanical repeats of the exact same pattern (e.g., all
-     redundant `@OptIn` markers); never bundle unrelated cleanups across files
-     into a single grab-bag note.
+   - Group only exact mechanical repeats of the exact same pattern (e.g.,
+     identical cleanup or annotation omissions across siblings); never bundle
+     unrelated cleanups across files into a single grab-bag note.
 4. **Systemic cluster check & adversarial redesign counter-check:**
    - **Repeat-cluster / whack-a-mole tripwire:** After cross-referencing prior
      review rounds (`§1b.1`) and surviving candidates, flag a **Systemic
-     Cluster** whenever `>= 2` rounds patch the same class/state boundary (e.g.,
-     wrap/unwrap or invalidation loops), `2+` findings share one root
-     mechanism, or a proposed fix adds another special-case origin flag/branch.
-   - Trace the whole mechanism end-to-end across all call orders and sibling
-     paths in `HEAD` (hunting for latent same-class bugs and canonical
-     redesign options) rather than proposing one more single-case guard.
+     Cluster** whenever `>= 2` rounds patch edge cases on the same class or
+     state boundary, `2+` findings stem from one invariant, or proposed fixes
+     keep layering compensatory special-case flags/branches.
+   - Trace the whole mechanism end-to-end across call orders, edge interactions,
+     and sibling paths in `HEAD` (hunting for latent same-class bugs and
+     canonical redesign options) rather than proposing one more local guard.
    - **Mandatory redesign counter-check:** Before finalizing or recommending
      any architectural redesign (in `§1b`, `§3`, or `§5`), run an isolated
      distinct-family counter-check (e.g., `pioneer` or separate `roles.frontier_reviewers`
-     agent) explicitly tasked with **disproving** the design across precedence,
-     chained orderings, round-trips, and serialization.
+     agent) explicitly tasked with **disproving** the design across ordering,
+     state transitions, edge cases, API compatibility, and lifecycle invariants.
 5. **Plain-English translation & pre-flight lint:**
    - Before `§2`/`§3`, translate every surviving finding into outcome-first
      plain English (`What` -> `Why` -> `Where`) with a compact code slice—never
@@ -301,9 +301,9 @@ Issue Triage:
     [references/review-style.md](references/review-style.md).
   - **Mandatory `Suggested fix`:** Include an explicit **`Suggested fix`** (or
     clearly numbered options when trade-offs exist or a Systemic Cluster
-    fired—never announce "2 options" while presenting only one), prepared upfront
-    before `§2`/`§3` starts and counter-checked when proposing an architectural
-    redesign. Never offer *"or document the broken behavior/limitation"* as an
+    fired—matching the stated count cleanly), prepared upfront before `§2`/`§3`
+    starts and counter-checked when proposing an architectural redesign. Never
+    offer *"or document the broken behavior/limitation"* as an
     escape-hatch alternative unless an upstream or intentional API constraint
     genuinely blocks fixing it.
 - **At the end of `§3` (before `§5`):** Re-present only items whose missing or
@@ -387,15 +387,15 @@ space) during the review so scope, anchors, and wording stay consistent:
     without concrete new value (no `+1` echoes), or convert it into a
     value-adding in-thread reply.
   2. Apply [references/review-style.md](references/review-style.md): prefix
-     `[AI find]` (or `[Unverified AI find]`, or `[AI+human find]` when started
-     from a human code-smell intuition) **when drafting or posting comments to
-     GitHub** whenever the core substance is AI-originated (drop it if the user
-     substantially reframed the comment or uncovered the primary issue, or use
-     `**[Human insight]**` on human-supplied architectural reframings). Frame
-     comment blocking/tone strictly from the user's `C`/`F`/`N` call in
-     `§4`—never prefix `Nit:` or frame a `Confirm` (`C`) item as a nit based on
-     earlier internal ranking. State smells and defects directly without timid
-     hedging. Since GitHub already displays the `Before` diff hunk above inline
+     `[AI find]` (or `[Unverified AI find]`, or `[AI+human find]` for joint
+     human+AI catches) **when drafting or posting comments to GitHub** whenever
+     the core substance is AI-originated (drop it if the user substantially
+     reframed the comment or uncovered the primary issue, or use **`[Human
+     insight]`** on human-supplied architectural reframings). Frame comment
+     blocking/tone strictly from the user's `C`/`F`/`N` call in `§4`—never
+     prefix `Nit:` or frame a `Confirm` (`C`) item as a nit based on earlier
+     internal ranking. State smells and defects directly without timid hedging.
+     Since GitHub already displays the `Before` diff hunk above inline
      comments, omit `// Before` snippets, put prose/questions first, and emit
      apply-able, exact-anchor ```` ```suggestion ```` blocks **at the end** of
      the comment alongside Plain Technical English (`rock3r/publish-spec`),

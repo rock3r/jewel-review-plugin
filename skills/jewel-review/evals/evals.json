@@ -147,13 +147,13 @@
       "id": 11,
       "name": "systemic-cluster-countercheck-and-threadlocal-smell",
       "prompt": "In Round 3 of a PR touching SwingIcon, an earlier Round 1 fix touched toIconDescriptor dark unwrapping, Round 2 fixed getDarkIcon nested dark unwrapping, and Round 3 introduces both (a) a `.scale().getDarkIcon()` residual double-unwrap and (b) a `ThreadLocal` `atUserScaleOne` zoom flag. How do you investigate, counter-check, triage in §3, and draft in §5?",
-      "expected_output": "Detects the 3-round wrap/unwrap cluster upfront instead of proposing another 'if (dark == null)' guard, audits all call orders/siblings across SwingIcon and IntelliJIconManager in HEAD for canonical state redesign options, counter-checks the proposed redesign with an isolated cross-family model (Pioneer/distinct agent) before recommending it, flags the ThreadLocal immediately as a workaround smell, presents current PR snippets accurately in §3 with plain architectural judgment (no timid hedging), attributes hybrid insights as [AI+human find] or '**[Human insight]**' in §5 with empty review.body and end-placed ```suggestion blocks where span-matched.",
+      "expected_output": "Detects the repeat-round cluster upfront instead of proposing another single-case guard, audits all call orders/siblings across the subsystem in HEAD for canonical redesign options, counter-checks the proposed redesign with an isolated cross-family model before recommending it, flags ambient/shared mutable workarounds (like a ThreadLocal flag) as a code smell on sight without timid hedging, shows current PR snippets accurately in §3, attributes hybrid insights cleanly in §5, and keeps review.body empty of inline-comment rehashing with end-placed span-matched ```suggestion blocks.",
       "files": [],
-      "tags": ["systemic-cluster", "counter-check", "threadlocal-smell", "attribution", "directness"],
+      "tags": ["systemic-cluster", "counter-check", "workaround-smell", "attribution", "directness"],
       "expectations": [
-        "Recognizes the repeat-round cluster on SwingIcon wrap/unwrap upfront and performs an end-to-end subsystem audit instead of recommending another local 'if (dark == null)' band-aid.",
-        "Runs an isolated cross-family adversarial counter-check on the proposed canonical-state redesign before recommending it in §3/§5.",
-        "Flags a new ThreadLocal zoom flag in UI/rendering code as a workaround smell on sight and rejects timid hedging when naming code smells.",
+        "Recognizes the repeat-round cluster upfront and audits the subsystem end-to-end instead of proposing another local band-aid guard.",
+        "Runs an isolated cross-family adversarial counter-check on the proposed architectural redesign before recommending it in §3/§5.",
+        "Flags ad-hoc ambient/shared mutable workarounds (such as a ThreadLocal flag) as code smells directly without timid hedging.",
         "Distinguishes hybrid attribution ('[AI+human find]' / '**[Human insight]**') cleanly in §5 and leaves top-level review.body empty unless PR-level non-diff asks exist."
       ]
     }

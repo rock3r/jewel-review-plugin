@@ -15,14 +15,13 @@ questions when exploring, and state facts directly when certain.
   with core Jewel maintainers. With external or first-time contributors, invest
   extra patience, link canonical docs or examples, and explain Jewel/Swing
   context instead of terse shorthand.
-- **Directness when it matters (cut timid AI hedging):** Do not soften real
-  design issues, workarounds, or naming concerns with fake `Nit:`, `"is a
-  bit..."`, `"is fragile"`, or deferential `"Could we maybe..."` boilerplate.
-  Critique the code pattern—not the author—plainly naming code smells, bodges,
-  and footguns (*"is a code smell"*, *"rebuilding state after the fact"*) and
-  recommending clear fixes directly (`"I'd suggest we..."` / `"We should..."`).
-  State clear core architectural principles in plain English before numbered
-  implementation steps.
+- **Directness when it matters:** Do not dilute real bugs, design flaws, or
+  hacky workarounds with fake `Nit:`, hedging modifiers (`"is a bit..."`), or
+  overly deferential phrasing when an issue is clear. Critique the code—never
+  the author—plainly calling out smells, footguns, and band-aids with concrete
+  reasoning, and propose fixes directly. When outlining a multi-step redesign,
+  state the core architectural principle in plain English before the numbered
+  steps.
 - **Feedback balance (~80% technical / ~15–20% specific praise):** Acknowledge
   genuinely good catches or clean directions specifically; never use generic
   filler praise.
@@ -51,7 +50,7 @@ Always pair a request with its reason:
 
 | Pattern | Use For | Example |
 |---|---|---|
-| `"Can we..."` / `"I'd suggest we..."` | Clear fixes & standard requests | `"Can we drop this?"` / `"I'd suggest we adopt..."` |
+| `"Can we..."` / `"I'd suggest..."` | Clear fixes & standard requests | `"Can we drop this?"` / `"I'd suggest adopting..."` |
 | `"Could we..."` | Genuinely discretionary asks | `"Could we simplify this helper?"` |
 | `"Should we..."` | Open design & visibility trade-offs | `"Should this be internal?"` |
 | `"Shouldn't we..."` | Expectations framed as questions | `"Shouldn't this return null?"` |
@@ -91,9 +90,8 @@ Always pair a request with its reason:
     bottom (appending buries the lead), and never prompt the reviewer `"with/without
     [AI find]"`.
   - **Hybrid human + AI contributions:**
-    - Use **`[AI+human find]`** when the catch started from a human's smell
-      intuition (e.g., spotting a `ThreadLocal`) and human + AI verified the
-      bug together.
+    - Use **`[AI+human find]`** when human smell intuition and AI root-cause
+      analysis uncovered or proved the issue together.
     - Use inline **`**[Human insight]**`** inside an `[AI find]` comment when
       the bug was AI-found, **and** the human supplied the systemic diagnosis or
       redesign direction.
@@ -120,10 +118,10 @@ Apply **`What` (outcome first) -> `Why` -> `Where` (compact code slice)** to
   plain-English sentences stating what breaks for callers or users and why.
   Keep inline backticks to **`<= 3–4` spans in prose body** and **`0–1` in the
   title** by writing simpler sentences and moving multi-symbol details into code
-  blocks—**never strip backticks off real Kotlin identifiers (`LayerHelpers`,
-  `Icon`) just to beat the counter**, and **never wrap plain numbers (`20x20`),
-  booleans, or log levels in backticks**. Never paste raw analyzer booleans or
-  10-identifier call chains into prose.
+  blocks—**never strip backticks off real Kotlin identifiers just to beat the
+  counter**, and **never wrap plain numbers (`20x20`), booleans, or log levels
+  in backticks**. Never paste raw analyzer booleans or 10-identifier call chains
+  into prose.
 - **Keep file/line references on `Anchor:` only:** Do not litter prose with
   inline `:line` citations.
 - **Triage (`§3`) vs. GitHub (`§5`) code blocks:**
@@ -173,17 +171,16 @@ variant validation.
   blank line around the closing question or request rather than burying it
   inside a dense paragraph, and keep trailing ```` ```suggestion ```` blocks
   last.
-- **Unpack parentheticals & use plain words:** Avoid mid-sentence or 20-word
-  trailing parentheticals (*"(which also fixes...)"*); split caveats into a
-  clean follow-up sentence, and use readable phrasing (`"depth-of-two"`,
-  `"dropped scaling"`). Prefer `"On the other hand"` over `"Conversely"`,
-  `"methods"` over `"probes"`, and drop filler adverbs like `"routinely"`. After
-  colon-separated numbered bold leads (`1. **Lead:** add...`), keep
-  continuations lowercase unless starting a proper noun.
+- **Unpack parentheticals & use plain words:** Avoid mid-sentence or heavy
+  trailing parentheticals; split caveats and secondary benefits into clean
+  follow-up sentences, and prefer plain readable phrasing over terse shorthand.
+  Keep casing after colon-separated bold leads consistent (lowercase unless
+  starting a proper noun). Prefer `"On the other hand"` over `"Conversely"`,
+  `"methods"` over `"probes"`, and drop filler adverbs like `"routinely"`.
 - **Separate unrelated nits:** Never tack an unrelated KDoc or cross-file style
   nit onto a behavioral comment; keep it as its own thread, and reserve
-  `PS/nit:` strictly for tiny same-class cleanups when the author is already
-  touching that exact symbol (e.g., renaming a typo field in the same class).
+  `PS/nit:` strictly for trivial cleanups within the exact symbol or component
+  already under discussion.
 - **Prose polish & optional anti-slop gate (`publish-spec`):** Follow the
   **`publish-spec` skill** (`rock3r/publish-spec` — `references/house-style.md`
   Plain Technical English and `"Avoid formulaic AI output"` rules) when writing

@@ -3,6 +3,12 @@
 Each release version here matches `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and
 `skills/jewel-review/SKILL.md`.
 
+## 1.2.1
+
+- Generalized `1.2.0` workflow, tone, ambient-state workaround smell, and style rules across `SKILL.md`,
+  `references/review-style.md`, `references/review-checklist.md`, and `evals/evals.json` so guidance reads as durable
+  general principles rather than overfitting to single-PR examples.
+
 ## 1.2.0
 
 - Added a **Systemic Cluster & Adversarial Redesign Counter-Check** step (`§1b` step 4, `§2` item 4, `§3`, and
@@ -16,9 +22,9 @@ Each release version here matches `plugin.json`, `.claude-plugin/plugin.json`, `
   rather than stripping them to game backtick limits.
 - Refined `§5` GitHub drafting & tone (`SKILL.md`, `review-style.md`, `review-checklist.md`, `jewel-review-lint.py`):
   added hybrid attribution (`[AI+human find]` and `**[Human insight]**`), cut timid AI hedging in favor of direct
-  engineering feedback, strengthened `ThreadLocal` smell detection in UI/rendering code, banned `// Before` slices
-  and redundant top-level `review.body` summaries (keeping non-diff PR asks out of `PENDING` review bodies), and
-  enforced end-placed, exact-anchor ```` ```suggestion ```` blocks.
+  engineering feedback, strengthened ambient/shared mutable workaround detection (`ThreadLocal` flags, mutable
+  singletons, static caches), banned `// Before` slices and redundant top-level `review.body` summaries (keeping
+  non-diff PR asks out of `PENDING` review bodies), and enforced end-placed, exact-anchor ```` ```suggestion ```` blocks.
 
 ## 1.1.0
 

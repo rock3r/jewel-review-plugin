@@ -41,16 +41,21 @@ whose failure changes **rendered pixels**, including:
   Pioneer filtering and **before** `§2`/`§3` starts so triage never stalls
   between one find and the next—do not skip upfront visual repros merely because
   a PR rebased onto a newer base commit.
-- **One batched runner only:** Launch **one** sequential/batched Spectre runner
-  covering all visual suspects—never parallel Spectre instances on
-  `out/worktrees/review-<pr>`, which collide on Gradle/Bazel build locks and
-  desktop windows/focus.
-- **Immediate background launch on mid-triage requests:** If the user asks for a
-  missing visual or requests a redo during `§3`, start it immediately onto the
-  **one serialized background runner** without pausing to ask permission first,
-  log the tentative call or `Hold pending visual` in `§4`, and advance straight
-  to the next triage item. Re-present only those queued items plus verified
-  captures at the end of `§3` before `§5`.
+- **One serialized Visual Repro subagent only:** Dispatch **one** serialized
+  Visual Repro subagent (`roles.workhorses`, fallback `roles.bug_hunters`) to
+  own harness authoring, build/capture, and pixel-vs-caption self-checks
+  sequentially across all visual suspects. Never author harnesses or run
+  Gradle/Bazel/Spectre builds inline in the Coordinator, and never launch
+  parallel Spectre instances on `out/worktrees/review-<pr>`, which collide on
+  build locks and desktop windows/focus.
+- **Immediate serialized queue on mid-triage requests:** If the user asks for a
+  missing visual or requests a redo during `§3`, queue it immediately onto that
+  **one serialized Visual Repro subagent** (message the existing subagent via
+  your harness's subagent messaging mechanism, or spawn it if none ran upfront)
+  without pausing to ask permission first and without building inline in the
+  Coordinator, log the tentative call or `Hold pending visual` in `§4`, and
+  advance straight to the next triage item. Re-present only those queued items
+  plus verified captures at the end of `§3` before `§5`.
 - **Ban silent `§5` visual swaps:** Never swap a redone capture silently at `§5`;
   every asset uploaded in `§5` must be shown and confirmed first.
 
@@ -163,9 +168,12 @@ whose failure changes **rendered pixels**, including:
   - Prefer `image/png` for static comparisons and animated `image/webp` (with
     optional `.mp4` link fallback) for short recordings so GitHub renders them
     inline via `camo`.
-- **Retain the per-PR visual temp directory until review teardown:** Keep
-  generated visual assets (such as the shared glyph pack, repro harnesses, and
-  local captures) in a per-PR temp directory outside the git worktree (e.g.,
-  `$TMPDIR/jewel-review-<pr>-visuals`) and do not delete it until the review
-  worktree itself is removed—so redos and multi-round re-reviews can reuse
-  existing assets immediately instead of rebuilding them from scratch.
+- **Isolate harnesses from the PR worktree & retain visual temp assets:** Keep
+  standalone repro scripts, render runners, and generated assets (glyph packs
+  and local captures) in a per-PR temp directory outside the git worktree
+  (e.g., `$TMPDIR/jewel-review-<pr>-visuals`)—never leave untracked or temporary
+  repro files inside tracked module trees where build/check tools flag a dirty
+  tree, and delete any unavoidable temporary module test file immediately after
+  capture. Retain `$TMPDIR/jewel-review-<pr>-visuals` until the review worktree
+  is removed so redos and multi-round re-reviews can reuse assets immediately
+  instead of rebuilding them from scratch.

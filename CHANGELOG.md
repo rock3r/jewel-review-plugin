@@ -3,6 +3,18 @@
 Each release version here matches `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and
 `skills/jewel-review/SKILL.md`.
 
+## 1.3.1
+
+- Assigned visual reproduction to **one serialized Visual Repro subagent** (`roles.workhorses`, fallback
+  `roles.bug_hunters`) queued sequentially (`SKILL.md`, `references/spectre-repro.md`, `README.md`), preventing
+  inline Coordinator harness authoring and builds during upfront triage and `§3` redos.
+- Added a High-SNR **Reproducibility Drop Filter** (`SKILL.md` `§1b.3` and `references/review-checklist.md`) to drop
+  non-critical suspects requiring contrived race hooks, sleeps, or invalid caller inputs unless they risk data loss,
+  security exposure, or plausible production failures.
+- Added cross-round `SKILL.md` / `references/` reload guidance on PR updates, compactions, or restarts (`SKILL.md`
+  `§1.3`), reinforced isolating temporary repro harnesses outside tracked PR files (`references/spectre-repro.md` `§5`),
+  and updated `evals/evals.json` (Eval #2 + Eval #12).
+
 ## 1.3.0
 
 - Automated **Systemic Cluster redesign & counter-check upfront before `§2`**: when `§1b.4` detects a repeat-patch

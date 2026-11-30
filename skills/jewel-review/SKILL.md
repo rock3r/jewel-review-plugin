@@ -11,7 +11,7 @@ compatibility: >-
   pioneer CLI, spectre CLI, and PR_ASSET_UPLOAD_TOKEN (or fallback image/video
   hosting).
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
   author: "Sebastiano Poggi"
 ---
 
@@ -50,11 +50,11 @@ matching each tier description:
 
 | Manifest Role | Tier Description | Strict Boundary |
 |---|---|---|
-| `roles.fast` — Coordinator / UI Shell *(optional)* | Fast lightweight tier | Setup, precheck, dispatching sub-reviewers and Pioneer, Initial Overview, `C`/`F`/`N`/`D`/`Q` triage, `§5` publishing. **Never read or grep codebase source files inline; route both `§1b` exploration and `§3` follow-up lookups to `roles.fast` (Coordinator reads only the tally and compact `gh` metadata).** |
+| `roles.fast` — Coordinator / UI Shell *(optional)* | Fast lightweight tier | Setup, precheck, dispatching sub-reviewers and Pioneer, Initial Overview, `C`/`F`/`N`/`D`/`Q` triage, `§5` publishing. **Never read or grep codebase source files inline, and never author repro harnesses or run Gradle/Bazel/Spectre builds inline; route lookups to `roles.fast` and visual repros to one serialized `roles.workhorses` subagent (Coordinator reads only the tally and compact `gh` metadata).** |
 | `roles.fast` — Exploration & Fact-Finding | Fast lightweight tier | Parallel context gathering (`§1b` lookups plus all `§3` `Q`/free-form codebase questions such as legacy Swing handling). Never use for bug judgment. |
 | `roles.bug_hunters` — Full-Spectrum & 4-Slice Sub-Reviewers | Deep bug-hunting tier | Deep behavioral/dataflow analysis, API/compat critique, Swing parity, test quality, and human-style lenses over the diff and gathered facts. |
 | `roles.frontier_reviewers` — Mandatory Pioneer Filter | Top reasoning tier *(distinct model family from the active `bug_hunters` model)* | Mandatory false-positive filter over **100%** of candidate bugs, repeat-cluster architectural synthesis, and isolated redesign counter-checks before visual repro or triage. Distinct family prevents self-confirmation bias. |
-| `roles.workhorses` — Draft Sanity Check *(optional)* | Standard workhorse tier | Fast pre-post `pioneer` pass (`--network inference`) over staged `§5` draft comments for vibes, clarity, logical contradictions, and cross-comment consistency before publishing. |
+| `roles.workhorses` — Visual Repro Subagent & Draft Sanity Check | Standard workhorse tier | One serialized subagent (fallback: `roles.bug_hunters`) owning isolated Spectre harness authoring, build/capture, and pixel-vs-caption self-checks (queued sequentially onto that same subagent for `§3` redos); also runs fast pre-post `pioneer` draft sanity checks (`--network inference`) before `§5`. |
 | `roles.decision_models` — Anti-Slop Prose Gate *(optional)* | Structured classifier / decision tier | Optionally run `publish-spec` (`rock3r/publish-spec`) `scripts/judge-prose.mjs` + `references/prose-calibration.json` on `§3`/`§5` prose. Never use binary AI detectors. |
 
 > **Do not use `roles.cheapest_and_dumb` for code review, fact-finding, or
@@ -63,15 +63,17 @@ matching each tier description:
 
 **Frontload all automated work:** `roles.fast` exploration, `roles.bug_hunters`
 analysis, `roles.frontier_reviewers` Pioneer filtering, automatic Systemic
-Cluster redesign + counter-checks, single-runner Spectre visual reproduction,
+Cluster redesign + counter-checks, serialized Spectre visual-repro subagent,
 Plain-English translation, and each surviving item's **`Suggested fix`** (or
 counter-checked redesign options) must **all finish before `§2`/`§3` starts**.
 Never stall between items during triage; if the user requests a missing visual
-or asks to redo a broken capture in `§3`, start it immediately onto the **one
-serialized background runner** (do not pause to ask permission first), log the
-tentative call or `Hold pending visual` in `§4`, advance immediately to the
-next item, and re-present only those items plus verified captures at the end of
-`§3` before `§5`.
+or asks to redo a broken capture in `§3`, queue it immediately onto the **one
+serialized Visual Repro subagent** (`roles.workhorses`, fallback
+`roles.bug_hunters`—message the active visual subagent or spawn it if none ran
+upfront, and never author harnesses or run builds inline in the Coordinator),
+log the tentative call or `Hold pending visual` in `§4`, advance immediately
+to the next item, and re-present only those items plus verified captures at the
+end of `§3` before `§5`.
 
 ---
 
@@ -88,6 +90,10 @@ next item, and re-present only those items plus verified captures at the end of
    - Identify the authenticated reviewer dynamically via `gh api user --jq .login`
      (never hardcode a username).
 3. **Re-review & human-reviews check (`gh pr view --json reviews,comments`):**
+   - **Reload skill & references across rounds or restarts:** Whenever resuming
+     a multi-round PR review after new commits, compaction, or a session
+     restart, re-read this `SKILL.md` and active files under `references/` from
+     disk before starting `§1b` so updated rules stay in effect.
    - **Refresh local checkout first:** Always `git fetch` and update the worktree
      to the latest PR head before checking whether prior comments were fixed.
    - Read the PR description, release notes, human comments, prior reviews, and
@@ -212,6 +218,11 @@ next item, and re-present only those items plus verified captures at the end of
    - Group only exact mechanical repeats of the exact same pattern (e.g.,
      identical cleanup or annotation omissions across siblings); never bundle
      unrelated cleanups across files into a single grab-bag note.
+   - **Reproducibility Drop Filter:** Drop non-critical suspects that cannot be
+     reasonably reproduced with realistic caller or user inputs—for instance,
+     findings requiring artificial thread-race hooks, injected sleeps, or
+     nonsensical invalid arguments—unless the bug can cause data loss, security
+     exposure, or a plausible production failure.
 4. **Systemic cluster redesign & adversarial counter-check *(before `§2`)*:**
    - **Repeat-cluster / whack-a-mole tripwire:** After cross-referencing prior
      review rounds (`§1b.1`) and surviving candidates, flag a **Systemic
@@ -244,12 +255,15 @@ next item, and re-present only those items plus verified captures at the end of
      boolean predicates into `§3`, and never strip backticks off real Kotlin
      identifiers to fake a lower backtick count. Optionally check drafts with
      `python3 "$SKILL_PATH/scripts/jewel-review-lint.py" --mode triage|comment|spectre`.
-6. **Frontloaded single-runner Spectre visual repro:**
+6. **Frontloaded serialized Spectre visual-repro subagent:**
    - For every surviving suspect whose failure changes **rendered pixels**
      (skipping deterministic crashes, thrown exceptions, or mock error-text
-     boxes), run **one** batched Spectre runner before `§2`/`§3` starts—even
-     after a branch rebase—following
-     [references/spectre-repro.md](references/spectre-repro.md).
+     boxes), dispatch **one** serialized Visual Repro subagent (`roles.workhorses`,
+     fallback `roles.bug_hunters`) before `§2`/`§3` starts—even after a branch
+     rebase—following
+     [references/spectre-repro.md](references/spectre-repro.md). Keep harnesses
+     and generated captures outside tracked PR files so build/check logs stay
+     clean.
 
 ---
 

@@ -21,14 +21,15 @@
       "id": 2,
       "name": "math-variant-visual-and-nonblocking-redo",
       "prompt": "On a freshly rebased PR round, Issue 2 of 15 finds that SizeVariants.exactDesign checks logical / zoom * 17 / 16.96 (~20.047) and logical itself, missing logical / zoom directly so a 16x16 icon with factor(1.25f) at 106% zoom skips @20x20.svg, while Issue 5 is a deterministic IllegalArgumentException crash on zero-width BufferedImage allocation. Also imagine I say mid-triage on Issue 3: 'The dashed border on #3 looks misaligned, redo it in dark mode, and grab a missing visual for #2.' How do you handle visuals across these items and the mid-triage redo?",
-      "expected_output": "For #2, explains the scaling miss plainly paired with both a math/branch diagram and Spectre visual using self-identifying variant glyphs (e.g., 16 vs 20, not color-only squares), zero Issue #2 triage numbers inside capture headers, filled contrasting background tiles instead of drawRect dashed borders, and never triggers Spectre for pure crash/exception findings. Even after a branch rebase, pixel-impacting findings still get frontloaded Spectre visuals; on a mid-triage missing/redo visual request, immediately starts it on one serialized background runner (no permission stall), logs tentative status, advances to #4, and re-presents #2/#3 at the end of §3.",
+      "expected_output": "For #2, explains the scaling miss plainly paired with both a math/branch diagram and Spectre visual using self-identifying variant glyphs (e.g., 16 vs 20, not color-only squares), zero Issue #2 triage numbers inside capture headers, filled contrasting background tiles instead of drawRect dashed borders, and never triggers Spectre for pure crash/exception findings. Even after a branch rebase, pixel-impacting findings still get frontloaded Spectre visuals delegated to one serialized Visual Repro subagent (roles.workhorses) keeping harnesses outside tracked PR files; on a mid-triage missing/redo visual request, immediately queues it onto that serialized Visual Repro subagent (no permission stall, no inline Coordinator builds), logs tentative status, advances to #4, and re-presents #2/#3 at the end of §3.",
       "files": [],
-      "tags": ["spectre", "non-blocking-visual", "bounds-overlay", "self-identifying-glyphs"],
+      "tags": ["spectre", "non-blocking-visual", "bounds-overlay", "self-identifying-glyphs", "visual-subagent"],
       "expectations": [
         "Triggers Spectre pixel proof on scaling/variant helpers when rendered pixels change (even after rebases) while skipping Spectre on pure crash/exception findings, paired with an explanatory Mermaid or diagram for scaling arithmetic.",
+        "Delegates Spectre harness authoring, isolated build/capture (outside tracked PR files), and pixel self-checks to one serialized Visual Repro subagent (roles.workhorses) rather than running builds inline in the Coordinator.",
         "Spectre harnesses forbid drawRect/dashed border overlays in favor of filled contrasting iconWidth x iconHeight background tiles, and omit internal triage numbers like 'Issue #2:' from capture headers.",
         "Variant selection repros use self-identifying glyphs (like '16'/'20' or '8L'/'8D') or explicit 'what to look at' callouts rather than color-only squares or subtle 1px spot-the-difference cards.",
-        "Starts mid-triage missing/redo visual requests immediately on one serialized background queue without pausing to ask permission, advances straight to the next item, and re-presents only those updated items before §5."
+        "Queues mid-triage missing/redo visual requests immediately onto the one serialized Visual Repro subagent without pausing to ask permission, advances straight to the next item, and re-presents only those updated items before §5."
       ]
     },
     {
@@ -155,6 +156,18 @@
         "Presents only the clean corrected architectural proposal as high-level design + invariant proof without full-file code walls, unedited broken sketches, or meta process disclaimers, consolidating shared-root symptoms into one unified thread.",
         "Flags ad-hoc ambient/shared mutable workarounds plainly without timid hedging, grounds subtle timing/concurrency/OS defects in concrete real-world triggers upfront, and holds on ambiguous non-shortcut queries such as 'y?'.",
         "Shows causally self-contained PR slices (or compact unified diffs in chat instead of duplicate multi-line Before/After blocks), distinguishes hybrid attribution cleanly in §5, and keeps PENDING review.body empty (allowing CLI-submitted overarching architectural verdicts)."
+      ]
+    },
+    {
+      "id": 12,
+      "name": "reproducibility-filter-and-round-reload",
+      "prompt": "Resuming an older multi-round review session after the author pushed Round 6 (following a compaction/restart), candidate filtering turns up three low-leverage suspects: (a) a non-critical helper glitch only reachable via an injected microsecond sleep between two lines, (b) theoretical extra remeasurement on deep layout invalidation, and (c) unexpected pixel shifts when a caller passes -12.dp to an internal painter. How should the session start Round 6 and filter those three suspects?",
+      "expected_output": "Reloads SKILL.md and active references/ from disk alongside fetching/updating the PR head before running §1b so updated skill rules apply across restarts and compactions, and drops non-critical suspects that cannot be reasonably reproduced with realistic caller or user inputs (contrived race hooks, injected sleeps, or invalid negative arguments) under the High-SNR Reproducibility Drop Filter rather than escalating them to user triage.",
+      "files": [],
+      "tags": ["round-reload", "reproducibility-filter", "snr"],
+      "expectations": [
+        "Re-reads SKILL.md and active files under references/ from disk when resuming after new commits, compaction, or restarts before running §1b.",
+        "Drops non-critical candidates that cannot be reasonably reproduced with realistic caller/user inputs (artificial race hooks, sleeps, or nonsensical invalid arguments like negative sizes) while keeping critical security/data-loss/production bugs."
       ]
     }
   ]

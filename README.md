@@ -13,7 +13,7 @@ flowchart LR
     S["§1 Setup & Scope<br/>worktree, reviews, precheck"] --> E["Fast-tier Fact-Finding<br/>delegates, LaF, sibling PRs"]
     E --> B["Bug-hunter Analysis<br/>4 thematic slices on large PRs"]
     B --> F["Frontier-reviewer Filter<br/>cross-family via Pioneer"]
-    F --> V["Single-Runner Spectre<br/>real-asset visual repro"]
+    F --> V["Single Visual-Repro Subagent<br/>isolated real-asset repro"]
     V --> O["§2 Overview Pause"]
     O --> T["§3 Atomic Triage<br/>C / F / N / D / Q"]
     T --> D["§5 Draft Publish<br/>gh graphql + asset upload"]
@@ -91,7 +91,7 @@ harness matching each tier description when offline or network-restricted:
 | `roles.fast` — Coordinator Shell *(optional)* & Fact-Finding | Fast lightweight tier | Setup, `jewel-pr-precheck.py`, parallel lookups (Swing delegates, LaF keys, sibling PRs, `.bzl`/POM metadata), interactive triage, `§5` publishing. Zero bug-finding or design judgment on this tier. |
 | `roles.bug_hunters` — Full-Spectrum & 4-Slice Sub-Reviewers | Deep bug-hunting tier | Behavioral/dataflow analysis, API/compat critique, Swing parity, test quality. Uses 4 thematic sub-reviewers when diff > ~300–400 LOC or cross-cutting. |
 | `roles.frontier_reviewers` — Pioneer Filter | Top reasoning tier *(distinct model family from the active `bug_hunters` model)* | Mandatory false-positive filter over 100% of candidate bugs, repeat-cluster architectural synthesis, and adversarial redesign counter-checks before visual repro or user triage. |
-| `roles.workhorses` — Draft Sanity Check *(optional)* | Standard workhorse tier | Fast pre-post `pioneer` pass (`--network inference`) over staged `§5` draft comments for vibes, clarity, contradictions, and cross-comment consistency before posting. |
+| `roles.workhorses` — Visual Repro Subagent & Optional Draft Sanity | Standard workhorse tier | One serialized subagent owning isolated Spectre repro harnesses/captures, plus optional fast pre-post `pioneer` sanity checks (`--network inference`) before `§5`. |
 | `roles.decision_models` — Anti-Slop Prose Check *(optional)* | Structured classifier / decision tier | Optional `§3`/`§5` prose check pointing to the `publish-spec` skill (`rock3r/publish-spec`: `references/house-style.md` + `scripts/judge-prose.mjs` / `references/prose-calibration.json`); never a binary AI-authorship detector. |
 
 > Do not use `roles.cheapest_and_dumb` for code review, fact-finding, or coordination—that tier is reserved strictly

@@ -30,6 +30,11 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
 - It questions an intentional trade-off already settled in PR discussion.
 - It demands a brittle implementation-detail test or headless "testing theatre"
   where an API/code/KDoc comment belongs.
+- It is a non-critical suspect that cannot be reasonably reproduced with
+  realistic caller or user inputs (e.g., requiring artificial thread-race hooks
+  between adjacent statements, injected sleeps, or nonsensical invalid
+  arguments such as negative sizes)—unless it risks data loss, security
+  exposure, or a plausible production failure.
 - It is out of scope or inherited from a lower stacked commit and not worsened
   by the PR (keep as FYI).
 

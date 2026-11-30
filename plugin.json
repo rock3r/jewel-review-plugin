@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "jewel-review",
   "displayName": "Jewel PR Review",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "End-to-end PR review workflow for JetBrains Jewel and Jewel-adjacent IntelliJ Platform changes: deterministic diff pre-checks, optional Fast-tier coordinator shell and fact-finding, Bug-hunter thematic sub-reviewers, mandatory cross-family Frontier-reviewer filtering, frontloaded visual reproduction, one-by-one interactive triage, and behavior-first GitHub draft publishing.",
   "logo": "assets/jewel-logo.svg",
   "suggestedPrompts": [
@@ -33,7 +33,7 @@
       "interface": {
         "displayName": "Jewel PR Review",
         "shortDescription": "Rigorous PR reviews for JetBrains Jewel & IJPL",
-        "longDescription": "Structured PR review plugin for JetBrains Jewel and Jewel-adjacent IntelliJ Platform PRs. Combines a zero-dependency deterministic diff pre-scanner (Metalava immutability, public data classes, *Impl defaults, Bazel/JPS/Maven POM traps, CI rot), an optional Fast-tier coordinator shell with parallel Fast-tier fact-finding, Bug-hunter thematic sub-reviewers, mandatory cross-family Frontier-reviewer filtering via Pioneer, single-runner real-asset visual reproduction, 5-shortcut interactive issue triage, and readable [AI find]-prefixed GitHub draft reviews.",
+        "longDescription": "Structured PR review plugin for JetBrains Jewel and Jewel-adjacent IntelliJ Platform PRs. Combines a zero-dependency deterministic diff pre-scanner (Metalava immutability, public data classes, *Impl defaults, Bazel/JPS/Maven POM traps, CI rot), an optional Fast-tier coordinator shell with parallel Fast-tier fact-finding, Bug-hunter thematic sub-reviewers, mandatory cross-family Frontier-reviewer filtering via Pioneer, a serialized Visual Repro subagent for real-asset verification, 5-shortcut interactive issue triage, and readable [AI find]-prefixed GitHub draft reviews.",
         "developerName": "Sebastiano Poggi",
         "category": "Developer Tools",
         "websiteURL": "https://github.com/rock3r/jewel-review-plugin",

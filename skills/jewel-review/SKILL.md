@@ -11,7 +11,7 @@ compatibility: >-
   pioneer CLI, spectre CLI, and PR_ASSET_UPLOAD_TOKEN (or fallback image/video
   hosting).
 metadata:
-  version: "1.3.1"
+  version: "1.4.0"
   author: "Sebastiano Poggi"
 ---
 

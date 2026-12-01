@@ -1,7 +1,23 @@
 # Changelog
 
-Each release version here matches `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and
-`skills/jewel-review/SKILL.md`.
+Each release version here matches `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`,
+`skills/jewel-review/SKILL.md`, and `skills/jewel-babysit-pr/SKILL.md`.
+
+## 1.4.0
+
+- Added the **`jewel-babysit-pr` skill** (`skills/jewel-babysit-pr/SKILL.md`, `references/ci-and-rebase.md`, and
+  `references/review-response.md`) to monitor and shepherd already-open Jewel and Jewel-adjacent IntelliJ Platform PRs
+  while referencing the target checkout's `pull-request.md` contract without duplicating it.
+- Encoded **Jewel CI diagnosis and fork rerun procedures**: `headRefOid`-anchored polling, ANSI-stripped failed job log
+  inspection via `databaseId`, PR-regression vs. `master`-flake/infra classification, CI blind-spot handling for
+  Gradle-excluded targets (`requires-display` / `jewel-ide-e2e` vs. headless `jps_test` targets), upstream
+  version-bump Metalava drift, and re-triggering CI on fork PRs via `<upstream-remote>/<baseRefName>` rebase or
+  no-edit amend + `--force-with-lease`.
+- Encoded **review-feedback triage, local validation, and re-review orchestration**: source-first verification against
+  Jewel/IJPL/Compose, empirical failing-test reproduction (defaulting Spectre to injected AWT events and guarding only
+  AWT `Robot` runs), anti-bloat / anti-infinite-loop guardrails, local-until-approved validation recaps and draft
+  replies prior to pushing, try-push-first auth handling, PR description/review-guide hygiene, and explicit
+  `gh pr edit --add-reviewer` re-review requests after pushing.
 
 ## 1.3.1
 

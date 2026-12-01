@@ -1,12 +1,15 @@
-# Jewel PR Review (`jewel-review`)
+# Jewel PR Review & Babysitter (`jewel-review`)
 
-A portable, multi-harness plugin for reviewing JetBrains Jewel and Jewel-adjacent IntelliJ Platform pull requests
-(`JetBrains/intellij-community` and standalone `jewel`).
+A portable, multi-harness plugin for reviewing and babysitting JetBrains Jewel and Jewel-adjacent IntelliJ Platform pull
+requests (`JetBrains/intellij-community` and standalone `jewel`).
 
-It combines a zero-dependency deterministic diff pre-scanner (`jewel-pr-precheck.py`), upfront sibling-PR and `master`
-drift scanning, tiered multi-model analysis, cross-family second-opinion filtering, frontloaded real-asset visual
-reproduction, one-by-one interactive triage (`C` / `F` / `N` / `D` / `Q`), and direct GitHub draft review staging via
-`gh`.
+- **`jewel-review`** combines a zero-dependency deterministic diff pre-scanner (`jewel-pr-precheck.py`), upfront
+  sibling-PR and `master` drift scanning, tiered multi-model analysis, cross-family second-opinion filtering,
+  frontloaded real-asset visual reproduction, one-by-one interactive triage (`C` / `F` / `N` / `D` / `Q`), and direct
+  GitHub draft review staging via `gh`.
+- **`jewel-babysit-pr`** monitors already-open Jewel PRs through CI failures and fork reruns, upstream rebases,
+  source-verified and empirically reproduced review feedback triage, local-until-approved validation checkpoints, PR
+  hygiene, and explicit re-review requests while referencing the target checkout's `pull-request.md` contract.
 
 ```mermaid
 flowchart LR
@@ -32,16 +35,22 @@ jewel-review-plugin/
 │   └── marketplace.json                     # Claude Code marketplace catalog
 ├── .codex-plugin/plugin.json                # Codex plugin manifest
 ├── assets/jewel-logo.svg                    # Jewel logo
-└── skills/jewel-review/
-    ├── SKILL.md                             # End-to-end review workflow & orchestration
-    ├── evals/evals.json                     # Hillclimbing review evaluation scenarios
-    ├── references/
-    │   ├── review-checklist.md              # Jewel & IJPL technical checklist + AI-slop audit
-    │   ├── review-style.md                  # Voice, tone, thread etiquette, formatting, anchors
-    │   └── spectre-repro.md                 # Visual reproduction & pixel-verification rules
-    └── scripts/
-        ├── jewel-pr-precheck.py             # Zero-dependency Python 3 deterministic diff scanner
-        └── jewel-review-lint.py             # Pre-flight linter for triage, comments, and Spectre
+└── skills/
+    ├── jewel-babysit-pr/
+    │   ├── SKILL.md                         # Post-creation PR babysitting & orchestration
+    │   └── references/
+    │       ├── ci-and-rebase.md             # CI log diagnosis, blind spots, and fork rebases
+    │       └── review-response.md           # Review triage, repro-first, anti-bloat, re-review
+    └── jewel-review/
+        ├── SKILL.md                         # End-to-end review workflow & orchestration
+        ├── evals/evals.json                 # Hillclimbing review evaluation scenarios
+        ├── references/
+        │   ├── review-checklist.md          # Jewel & IJPL technical checklist + AI-slop audit
+        │   ├── review-style.md              # Voice, tone, thread etiquette, formatting, anchors
+        │   └── spectre-repro.md             # Visual reproduction & pixel-verification rules
+        └── scripts/
+            ├── jewel-pr-precheck.py         # Zero-dependency Python 3 deterministic diff scanner
+            └── jewel-review-lint.py         # Pre-flight linter for triage, comments, and Spectre
 ```
 
 ## Requirements

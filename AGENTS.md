@@ -21,7 +21,7 @@ Guidelines for coding agents editing this repository:
 - **Release & verification hygiene:**
 
   - Keep `version` synchronized across `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`,
-    `skills/jewel-review/SKILL.md`, and `CHANGELOG.md`.
+    `skills/jewel-review/SKILL.md`, `skills/jewel-babysit-pr/SKILL.md`, and `CHANGELOG.md`.
 
   - Keep the `README.md` directory tree and GitHub release notes concise and readable for human reviewers.
 

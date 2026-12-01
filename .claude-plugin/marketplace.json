@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "jewel-review",
-      "description": "Review JetBrains Jewel and Jewel-adjacent IntelliJ Platform pull requests with deterministic pre-checks, multi-tier analysis, visual reproduction, and interactive triage.",
+      "description": "Review and babysit JetBrains Jewel and Jewel-adjacent IntelliJ Platform pull requests with deterministic pre-checks, multi-tier analysis, visual reproduction, interactive triage, CI diagnosis, and review-response orchestration.",
       "source": "./",
       "category": "development"
     }

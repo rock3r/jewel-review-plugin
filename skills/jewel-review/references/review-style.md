@@ -61,15 +61,18 @@ Always pair a request with its reason:
 
 ## 2. Thread Etiquette & AI Provenance
 
-- **Joining human threads (ban meaningless `+1` echoes):** Never open a
-  duplicate thread for an issue another reviewer already raised, and never post
-  a pure `+1`, `"I agree"`, or `"same here"` reply (skip `"+1 here too"` echoes).
-  Join an existing human thread **only** when adding concrete new value—such as
-  new reproduction evidence/screenshots, another affected theme or layout
-  surface (`Islands Light`, `SquareStripeButtonLookVerticalText`), stack
-  compatibility verification, a new related regression (`HoledIcon` alignment),
-  or a tie-breaking design decision—and acknowledge their point naturally
-  (`"Building on @person's point..."`).
+- **Joining human threads (ban meaningless `+1` echoes & fixed-thread noise):**
+  Never open a duplicate thread for an issue another reviewer already raised,
+  and never post a pure `+1`, `"I agree"`, or `"same here"` reply (skip `"+1 here
+  too"` echoes). Leave **all** verified-fixed prior threads quiet (even when
+  unresolved on fork PRs or repos without write access—never post *"verified
+  fixed, please resolve"* handoff noise). Join an existing human thread **only**
+  when adding concrete new value—such as new reproduction evidence/screenshots,
+  another affected theme or layout surface (`Islands Light`,
+  `SquareStripeButtonLookVerticalText`), stack compatibility verification, a new
+  related regression (`HoledIcon` alignment), or a tie-breaking design
+  decision—and acknowledge their point naturally (`"Building on
+  @person's point..."`).
 - **AI bot-thread etiquette:**
   - Never duplicate an automated bot finding in a new thread.
   - If a bot caught a real bug, reply briefly in-thread to endorse/sharpen it
@@ -95,12 +98,15 @@ Always pair a request with its reason:
     - Use inline **`**[Human insight]**`** inside an `[AI find]` comment when
       the bug was AI-found, **and** the human supplied the systemic diagnosis or
       redesign direction.
-    - **Drop `[AI find]` completely** when a human substantially reframes the
-      comment or uncovers the real/primary issue (e.g., AI flagged only a minor
-      `ModifiersFactory` abstract-method detail while the human spotted the
-      duplicate `forceDarkVariant()` API and ambiguous `Boolean` shape).
-      Over-crediting AI for human-driven reframings skews telemetry just like
-      omitting the tag on true AI catches.
+    - **Drop `[AI find]` and `[AI+human find]` completely** when a human
+      substantially reframes the comment, uncovers the real/primary issue, or
+      triggers a targeted check off another human's thread and supplies explicit
+      first-person framing prose (e.g., AI flagged only a minor
+      `ModifiersFactory` detail while the human spotted the duplicate
+      `forceDarkVariant()` API, or the reviewer asks to check a peer's thread
+      using their own first-person voice). Over-crediting AI for human-driven
+      reframings or human-voiced replies skews telemetry just like omitting the
+      tag on true AI catches.
   - `[AI find]`: Verified or locally reproduced deep catch (attach concrete
     trigger path and minimal reproducer / test / capture when possible).
   - `[Unverified AI find]`: Relies on target-OS, Windows Bazel, or Ultimate
@@ -114,16 +120,20 @@ Always pair a request with its reason:
 Apply **`What` (outcome first) -> `Why` -> `Where` (compact code slice)** to
 **both** Issue Triage (`§3`) and drafted GitHub PR comments (`§5`):
 
-- **Hard inline backtick budget & plain-English outcome first:** Lead with 1–2
-  plain-English sentences stating what breaks for callers or users and why.
-  Ground subtle timing, concurrency, or OS-dependent findings in a concrete
-  real-world trigger upfront so they clearly reflect practical impact. Keep
-  inline backticks to **`<= 3–4` spans per prose paragraph or bullet** and
-  **`0–1` in the title** by writing simpler sentences and moving multi-symbol
-  details into code blocks—**never strip backticks off real Kotlin identifiers
-  just to beat the counter**, and **never wrap plain numbers (`20x20`),
-  booleans, or log levels in backticks**. Never paste raw analyzer booleans or
-  10-identifier call chains into prose.
+- **Hard inline backtick budget, causality & plain-English outcome first:**
+  State causality upfront (**PR regression / bug in new PR code**, **PR edit
+  masking a pre-existing bug/diagnostic**, or **untouched pre-existing bug**),
+  and lead with 1–2 plain-English sentences stating what breaks for callers or
+  users and why. Ground subtle timing, concurrency, OS-dependent, or
+  compiler/bytecode/CI-check failures in a concrete mechanism/trigger upfront
+  so they never sound opaque (*"breaks `<check>`"* must briefly explain why the
+  code triggers the check and what mismatch CI reports). Keep inline backticks
+  to **`<= 3–4` spans per prose paragraph or bullet** and **`0–1` in the
+  title** by splitting dense bullets into short 1–2-symbol sentences and moving
+  multi-symbol details into code blocks—**never strip backticks off real Kotlin
+  identifiers just to beat the counter**, and **never wrap plain numbers
+  (`20x20`), booleans, or log levels in backticks**. Never paste raw analyzer
+  booleans or 10-identifier call chains into prose.
 - **Keep file/line references on `Anchor:` only:** Do not litter prose with
   inline `:line` citations.
 - **Triage (`§3`) vs. GitHub (`§5`) code blocks:**
@@ -232,6 +242,12 @@ about ordering."`).
 TL;DR, include a small runnable snippet, and attach a short screen
 capture/recording if visual.
 
+**Systemic architectural redesign template (`§3` & `§5`):** State the root
+cause in 1–2 sentences, give the core principle and boundary invariants in short
+1–2-symbol paragraphs (fitting cleanly inside the 4-backtick limit), note
+compatibility/module boundaries, and finish with a compact signature sketch or
+verification/test checklist.
+
 ---
 
 ## 4. Diagrams & Visuals in GitHub Comments
@@ -281,9 +297,12 @@ verbatim for ```` ```suggestion ```` blocks:
      (release-notes fixes, reading guide) or a single consolidated overarching
      architectural verdict submitted via CLI `gh pr review --body-file` (or
      pasted by the user on submit).
-4. **Verify against numbered source, diff hunks & out-of-diff fallback:**
+4. **Verify against numbered source, diff hunks, cross-comment order & out-of-diff fallback:**
    - Check exact line numbers with `nl -ba <file>` on the PR head commit—never
      estimate from diff hunk headers.
    - Both `start_line` and `line` must fall inside the **same diff hunk**.
+   - When an inline comment references another inline comment in the same file,
+     check relative diff line order (`above` vs. `below`) rather than assuming
+     triage order matches diff order.
    - When an issue hits an unchanged file, anchor on the closest in-diff
      sibling or caller and explain the relationship.

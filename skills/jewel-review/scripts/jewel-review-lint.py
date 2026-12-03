@@ -66,6 +66,10 @@ NON_IMAGE_MEDIA_LINK_RE = re.compile(
     r"(?<!!)\[[^\]]+\]\([^)]+\.(?:png|webp|svg|gif)(?:\?[^)]*)?\)",
     re.IGNORECASE,
 )
+PLACEHOLDER_MEDIA_URL_RE = re.compile(
+    r"https?://[^\s)]*<[^>\s]+>[^\s)]*\.(?:png|webp|svg|gif)",
+    re.IGNORECASE,
+)
 DOC_HEDGE_RE = re.compile(
     r"\bor\s+(?:just\s+)?document\s+(?:the|this)\s+(?:bug|limitation|broken|behavior|quirk)\b",
     re.IGNORECASE,
@@ -172,6 +176,8 @@ def lint_triage(
 
     if NON_IMAGE_MEDIA_LINK_RE.search(text):
         errors.append("Embed Spectre captures inline with ![alt](path), not as a [file](path) link.")
+    if PLACEHOLDER_MEDIA_URL_RE.search(text):
+        errors.append("Do not embed placeholder remote upload URLs in §3 triage; use local file paths until §5.")
 
     if TALLY_ID_LEAK_RE.search(text):
         errors.append("Do not expose internal tally/suspect IDs (e.g., 'Issue #N', 'comment #N').")
@@ -184,6 +190,7 @@ def lint_triage(
                 "Place Current/Before and Suggested after code slices in separate explicitly labeled fenced blocks."
             )
     prose_lines: List[str] = []
+    suggested_lines: List[str] = []
     in_suggested = False
     in_legend = False
     for ln in stripped.splitlines():
@@ -202,15 +209,20 @@ def lint_triage(
             continue
         if SUGGESTED_SECTION_START_RE.match(ln):
             in_suggested = True
+            suggested_lines.append(ln)
             continue
-        if in_suggested or ANCHOR_LINE_RE.match(ln) or SLICE_LABEL_RE.match(ln) or HEADER_RE.match(ln):
+        if ANCHOR_LINE_RE.match(ln) or SLICE_LABEL_RE.match(ln) or HEADER_RE.match(ln):
+            continue
+        if in_suggested:
+            suggested_lines.append(ln)
             continue
         prose_lines.append(ln)
     prose_body = "\n".join(prose_lines)
+    budget_body = "\n".join(prose_lines + ([""] + suggested_lines if suggested_lines else []))
 
-    _check_backtick_budget(prose_body, max_inline_backticks, errors, triage_mode=True)
+    _check_backtick_budget(budget_body, max_inline_backticks, errors, triage_mode=True)
 
-    plain_num_bt = BACKTICK_PLAIN_NUM_RE.findall(prose_body)
+    plain_num_bt = BACKTICK_PLAIN_NUM_RE.findall(budget_body)
     if plain_num_bt:
         errors.append(f"Do not wrap plain numbers/dimensions in backticks: {plain_num_bt}.")
 
@@ -370,11 +382,31 @@ class LintTests(unittest.TestCase):
             "val x = resolve(icon)\n"
             "```\n\n"
             "**Suggested options:**\n"
-            "1. Keep `rawDescriptor`, `boundedFits`, `iconScale`, `dark`, and `stroke` canonically.\n"
+            "1. Keep `rawDescriptor`, `boundedFits`, `iconScale`, and `dark` canonically.\n"
             "2. Separate `DarkStateModifier` from `ForceDarkVariantModifier` in `LayerHelpers`.\n\n"
             "**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion"
         )
         self.assertEqual([], lint_triage(temporal_comment_triage))
+
+        suggested_fix_over_budget = (
+            "### 2/4 — Extra allocation\n\n"
+            "Anchor: [Foo.kt](file:///tmp/Foo.kt#L1)\n\n"
+            "Allocates load parameters per lookup.\n\n"
+            "```kotlin\nval x = old()\n```\n\n"
+            "Suggested fix: Pass `a`, `b`, `c`, `d`, and `e` directly.\n\n"
+            "**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion"
+        )
+        self.assertTrue(any("Too many inline backticks" in e for e in lint_triage(suggested_fix_over_budget)))
+
+        placeholder_media_triage = (
+            "### 1/2 — Scaling mismatch\n\n"
+            "Anchor: [Foo.kt](file:///tmp/Foo.kt#L1)\n\n"
+            "Renders at wrong size.\n\n"
+            "![Capture](https://static.sebastiano.dev/public/<uploaded-on-confirm>.png)\n\n"
+            "Suggested fix: Use `designSize`.\n\n"
+            "- **C** — **F** — **N** — **D** — **Q**"
+        )
+        self.assertTrue(any("placeholder remote upload URLs" in e for e in lint_triage(placeholder_media_triage)))
 
         unverified_triage_leak = (
             "### 1/5 — [Unverified AI find] Wrong attribution in §3\n\n"

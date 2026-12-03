@@ -169,6 +169,33 @@
         "Re-reads SKILL.md and active files under references/ from disk when resuming after new commits, compaction, or restarts before running §1b.",
         "Drops non-critical candidates that cannot be reasonably reproduced with realistic caller/user inputs (artificial race hooks, sleeps, or nonsensical invalid arguments like negative sizes) while keeping critical security/data-loss/production bugs."
       ]
+    },
+    {
+      "id": 13,
+      "name": "causality-related-prs-and-clean-merge",
+      "prompt": "While reviewing a PR that touches an icon pipeline and adds a new test file calling IconLoader.deactivate(), you notice: (a) a newly added helper misses zoom scaling, (b) an existing helper elsewhere in the PR removes a private val only to silence a Detekt UnusedPrivateProperty warning on a pre-existing bug, (c) an untouched pre-existing omission sits directly inside the Bridge data structure the PR aims to fix, and (d) an open sibling PR already replaced IconLoader.deactivate() with a test extension in an inline diff thread, though this PR's new test file merges cleanly without git conflicts. How do you investigate and frame these in §2/§3?",
+      "expected_output": "Checks inline diff comments (pulls/<n>/comments or GraphQL reviewThreads, not just gh pr view --json reviews,comments) across related sibling PRs upfront; classifies regression causality explicitly upfront on each §3 item (new-code bug vs. PR edit masking a pre-existing diagnostic -> Confirm small root fix vs. pre-existing gap in the PR's target mechanism -> surface in §3 with fix-here/follow-up options rather than burying as FYI); and keeps the new test file's IconLoader.deactivate() finding active rather than dropping it on a clean git merge (noting the PR needs the sibling PR to land first, then rebase and adopt the same fix).",
+      "files": [],
+      "tags": ["causality", "related-prs", "inline-threads", "clean-merge"],
+      "expectations": [
+        "Queries inline reviewThreads / pulls/<n>/comments on related PRs rather than relying solely on gh pr view --json reviews,comments.",
+        "Explicitly distinguishes PR regressions/new-code bugs, PR edits masking pre-existing diagnostics (Confirm when small/safe), and untouched pre-existing bugs, surfacing pre-existing omissions inside the PR's target mechanism in §3.",
+        "Recognizes that a conflict-free git merge leaves defects in newly added files or untouched call sites live on master and keeps the finding active with explicit sibling-PR merge-order guidance."
+      ]
+    },
+    {
+      "id": 14,
+      "name": "hypothesis-check-internal-api-and-gh-body-file",
+      "prompt": "During review of an unreleased pre-EAP internal interface (@ApiStatus.Internal, absent from Metalava and api-dump.txt), you spot: (a) a reader function dividing AWT font sizes by ideScale, (b) a signature cleanup on that @ApiStatus.Internal interface, (c) a @Test containing `for (mode in listOf(false, true))` mutating a global test flag, and (d) the user says 'looks good, approve with a short comment mentioning non-`CachedImageIcon` items'. How do you verify and execute these?",
+      "expected_output": "Forms a hypothesis on why the reader divides out ideScale (preventing double-scaling when Compose density applies IDE zoom) and verifies it against code/commits/measurements before flagging; checks visibility and API dumps to exempt @ApiStatus.Internal pre-EAP interfaces from unnecessary binary-compatibility shims; calls out the inline loop inside @Test as unexpected/sloppy code in favor of @ParameterizedTest or separate tests; and submits approval using --body-file (or single-quoted heredoc) so Markdown backticks never execute in the shell.",
+      "files": [],
+      "tags": ["hypothesis-check", "internal-api", "sloppy-tests", "gh-body-file"],
+      "expectations": [
+        "Reflects on why compensating transforms/guards exist by forming and verifying a hypothesis against code, comments, commits, and measurements before flagging them.",
+        "Checks API visibility and Metalava / api-dump.txt presence before proposing compatibility shims, exempting @ApiStatus.Internal pre-EAP interfaces.",
+        "Flags inline loops over modes inside a single @Test as unexpected/sloppy code and recommends @ParameterizedTest or separate named tests.",
+        "Uses --body-file (or single-quoted heredoc) for gh pr review --approve instead of inline double-quoted --body with backticks."
+      ]
     }
   ]
 }

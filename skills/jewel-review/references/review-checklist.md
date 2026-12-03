@@ -47,14 +47,33 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   whether clipping/clamping masks a broken measure/state invariant, check that
   every scenario in the linked YouTrack ticket is fixed, and require a smoke
   pass (menus, hover, IME, `ComposePanel`, shutdown) on Compose/JBR bumps.
+- **Hypothesis-driven verification before flagging unusual transforms or guards:**
+  Whenever code applies seemingly surprising inverse scaling, compensating
+  offsets, or defensive guards, reflect on *why* it exists before flagging it
+  as a bug: form a hypothesis (e.g., preventing double-scaling when an outer
+  density or container already applies a scale factor) and prove or disprove it
+  against surrounding code, comments, commit history, related PRs, and concrete
+  measurements.
 - **Pre-existing bugs & parity/rewrite scope:**
-  - Mark pre-existing bugs explicitly with a follow-up PR carveout rather than
-    treating them as PR regressions, and split objective crashes from
-    subjective parity or consistency questions.
+  - Classify causality explicitly on every finding (**PR regression / bug in new
+    PR code** vs. **PR edit masking a pre-existing bug/diagnostic** vs.
+    **untouched pre-existing bug**):
+    - Keep untouched pre-existing bugs clearly marked with a non-blocking
+      follow-up carveout rather than treating them as PR regressions, and split
+      objective crashes from subjective parity or consistency questions.
+    - **Exception for target-mechanism wiring gaps:** If a pre-existing
+      omission sits directly inside the mechanism or contract the PR is fixing,
+      surface it as a triage item (with fix-here vs. follow-up options) instead
+      of burying it as an out-of-scope FYI.
+    - **PR edits silencing valid diagnostics:** Distinguish untouched
+      pre-existing bugs (`Follow-up`) from PR modifications that mask a valid
+      linter/compiler warning on a pre-existing bug (e.g., deleting a property
+      or adding `@Suppress` instead of fixing a small root cause -> recommend
+      fixing properly as `Confirm`).
   - For **system-rewrite, migration, or parity PRs only** (not greenfield
-    features): verify baseline parity both ways before demanding loader
-    expansion in Round 1, and in Round 2+ flag any net-new beyond-parity
-    subsystem upfront.
+    features): verify baseline parity both ways before demanding support across
+    additional backends or inputs in Round 1, and in Round 2+ flag any net-new
+    beyond-parity subsystem upfront.
   - **Repeat-patch / whack-a-mole clusters (`>= 2` rounds or shared state
     boundary):** Whenever successive rounds keep patching edge cases on the same
     class or invariant, or fixes keep layering compensatory special-case flags,
@@ -72,14 +91,18 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   `IntelliJCodeHighlighter`/`SimpleCodeHighlighter`), string-literal keys, slot
   consumers, and legacy tests (`MacScrollbarPreferencesTest` calling JNA
   `Foundation.invoke` after FFM migration).
-- **Release notes (`platform/jewel/docs/pr-guide.md`):** User-visible changes
-  ("user" = developer consuming Jewel) need exact `## Release notes` + `###
-  Bug fixes` / `### New features` / `### ⚠️ Important Changes` / `### Deprecated
-  API` heading syntax (catch single-`# Release notes` parser breaks). Document
-  CMP transitive ABI notes when bumping Compose Multiplatform, prefer
-  `"non-Island"` over `"classic"`, remove empty/placeholder sections, exclude
-  internal refactors/test-only changes, and avoid duplicating `New features`
-  items under `Important Changes` without a distinct breaking or migration note.
+- **Release notes (`platform/jewel/docs/pr-guide.md`):** Target **Jewel library
+  consumers exclusively** ("user" = developer consuming Jewel)—omit `## Release
+  notes` entirely on Swing/platform-only PRs where no `platform/jewel`
+  consumer behavior changes, and strip IDE Swing comparisons or internal
+  rendering mechanics on cross-module PRs. Require exact `## Release notes` +
+  `### Bug fixes` / `### New features` / `### ⚠️ Important Changes` / `###
+  Deprecated API` heading syntax (catch single-`# Release notes` parser
+  breaks). Document CMP transitive ABI notes when bumping Compose
+  Multiplatform, prefer `"non-Island"` over `"classic"`, remove
+  empty/placeholder sections, exclude internal refactors/test-only changes, and
+  avoid duplicating `New features` items under `Important Changes` without a
+  distinct breaking or migration note.
 
 ---
 
@@ -136,8 +159,12 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
 
 ## 3. API Compatibility, Bytecode Traps & Metalava
 
-- **Binary compatibility is non-negotiable** across both stable and experimental
-  public APIs (`@InternalJewelApi` has no stability guarantee).
+- **Binary compatibility is non-negotiable** across released public APIs (both
+  stable and `@ExperimentalJewelApi`). **Verify visibility and API dumps before
+  proposing compatibility shims:** `@InternalJewelApi`, `@ApiStatus.Internal`,
+  Kotlin `internal`, and unreleased pre-EAP internal interfaces absent from
+  Metalava / `api-dump.txt` dumps do **not** have stability guarantees and do
+  not need `HIDDEN` or JVM-default shims.
 - **Ban `public data class` & extending Compose scopes:** Never ship `public
   data class` (use `@GenerateDataFunctions`; `copy()`/`componentN()` break
   binary compat on new fields). Never extend non-sealed Compose scopes like
@@ -169,16 +196,19 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   - Editing a **primary constructor** drops the old `<init>` descriptor unless a
     `@Deprecated(HIDDEN)` secondary constructor preserves it.
   - Keep `@file:JvmName` when renaming/moving top-level facade files; check
-    `@JvmStatic` on holders, inline value-class boxing/erasure collisions, and
-    explicit `@Nullable` on Java boundaries.
-- **Metalava & API dumps:**
+    `@JvmStatic` on holders, `const val` inside `private`/`internal`
+    `companion object`s (which compiles to `public static final` fields on the
+    enclosing class—prefer file-level `private const val` to avoid leaking into
+    `api-dump.txt`), inline value-class boxing/erasure collisions, and explicit
+    `@Nullable` on Java boundaries.
+- **Metalava & `api-dump.txt` (via Bazel):**
   - **Archived Metalava dumps** (any version `!= jewel.release.version` in
     `platform/jewel/gradle.properties`) are **immutable**—never modify or delete
     historical files.
-  - Remember Metalava is blind to `@JvmName` bytecode getters; update **both**
-    Metalava dumps and BCV `api-dump.txt` (`ApiCheckTest`); search both
-    `intellij-community` and `JetBrains/android` (`adt-ui-compose`) before
-    deleting deprecated APIs.
+  - Remember Metalava is blind to `@JvmName` bytecode getters; verify **both**
+    Metalava dumps (via Bazel) and IJPL platform `api-dump.txt`
+    (`//tools/apiDump` via Bazel); search both `intellij-community` and
+    `JetBrains/android` (`adt-ui-compose`) before deleting deprecated APIs.
 
 ---
 
@@ -259,16 +289,28 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   - Zero flag-off cost (no allocating lambdas or eager lazy suppliers when
     feature flags are off), memoized fallback suppliers, and
     `equals`/`hashCode`/`toString` + `@Immutable` on wrappers/hints.
-- **Bridge styling, `patchHiDPI()` & Bridge/Standalone symmetry:**
+- **Bridge scaling, `ScaleContext`, `patchHiDPI()` & live zoom caches:**
   - Order of preference in `ide-laf-bridge`: (1) `JBUI` / Swing APIs / IJPL
     constants, (2) LaF keys with Swing's exact fallback (never
     `Color.Unspecified`), (3) accurate `UIUtil.getGrayFilter()` / SKSL
     `disabledAppearance()` over lossy `BlendMode.Saturation`, (4) avoid raw hex
     unless Swing hardcodes privately.
-  - **Avoid `patchHiDPI()` double-scaling:** `LafManagerImpl.patchHiDPI()`
-    already scales `List.rowHeight`, `Table.rowHeight`, `Tree.rowHeight`,
-    `Tree.leftChildIndent`, `Tree.rightChildIndent`, `SettingsTree.rowHeight`,
-    and `Slider.*Size`—use `retrieveUnscaledIntAsDp*()`.
+  - **Swing↔Compose scaling & `patchHiDPI()` double-scaling:** Because
+    `SwingBridgeTheme` folds IDE zoom into Compose `LocalDensity`, audit both
+    directions (reflecting on intentional compensating divisions via the §1
+    hypothesis check rather than flagging them blindly):
+    - `LafManagerImpl.patchHiDPI()` already scales `List.rowHeight`,
+      `Table.rowHeight`, `Tree.rowHeight`, `Tree.leftChildIndent`,
+      `Tree.rightChildIndent`, `SettingsTree.rowHeight`, and
+      `Slider.*Size`—use `retrieveUnscaledIntAsDp*()`. Likewise, any
+      Swing-measured image or component dimension that already bakes in
+      `USR_SCALE` will double-scale if wrapped into `.dp` without unscaling.
+    - Conversely, watch `ScaleContext` conversions (`toSystemScale()`, or
+      restoring only `OBJ_SCALE`) dropping `USR_SCALE`, and non-cached icons
+      collapsing to `DEV_SCALE = 1.0` when `!isJreHiDPI`.
+    - Audit icon/metric caches keyed only on theme digest/name for staleness
+      when IDE zoom changes dynamically (`100% -> 150%`) without color/theme
+      changes.
   - Defensive LaF (`safeValue()`): clamp malformed 3p values to `0.dp`/`1.sp`,
     never clamping intentional `0.dp` up to fallback. Prefer
     `JBUI.CurrentTheme.*`, pass explicit defaults to
@@ -362,12 +404,17 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
     (`1500–2000` chars rather than `5_000+` timeouts). Check parser visual-column
     vs. char-index alignment (`state.column` vs. `String.substring`) and
     `return@forEach` in code generators.
-- **Shared-JVM isolation & placement:** Gradle and plain JUnit4 reuse test
-  worker JVMs—snapshot and restore `UIDefaults`, `IslandsState`, and
-  `JewelFlags` in `tearDown()`/`@AfterEach`; never call
-  `IconLoader.deactivate()`, leak `ComposeWindow`s, or delete `java.io.tmpdir`.
-  Put themed UI tests in `:ui-tests`, use `LightPlatform4TestCase` for IJ
-  fixtures, and follow `should <expected behavior>` naming.
+- **Call out unexpected/sloppy test patterns & shared-JVM isolation:** Flag
+  unexpected or sloppy test idioms directly rather than normalizing them—such as
+  inline `for` loops over flags/modes inside a single `@Test` body (especially
+  mutating global test flags, where the first failure aborts later cases and
+  hides which mode failed; prefer `@ParameterizedTest` or separate named `@Test`
+  functions). Gradle and plain JUnit4 reuse test worker JVMs—snapshot and
+  restore `UIDefaults`, `IslandsState`, and `JewelFlags` in
+  `tearDown()`/`@AfterEach`; never call `IconLoader.deactivate()`, leak
+  `ComposeWindow`s, or delete `java.io.tmpdir`. Put themed UI tests in
+  `:ui-tests`, use `LightPlatform4TestCase` for IJ fixtures, and follow
+  `should <expected behavior>` naming.
 
 ---
 
@@ -399,10 +446,16 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
 - **GitHub CI blind spots & script integrity:** GitHub `Jewel Checks` skips
   `MavenArtifactsBuilderTest` (`intellij.platform.buildScripts.tests`), Ultimate
   monorepo sync (author skills in `.agents/skills/`, not `.claude/skills/`), and
-  SafePush checks (I18N, no `runCatching` in non-Jewel IJPL modules). Flag `|
-  tee` without `set -o pipefail` / `PIPESTATUS`, confirm guarded checks fail on
-  real violations, verify snapshot Gradle tasks degrade cleanly without signing
-  secrets, and never write `'ready to merge'` while blockers remain.
+  SafePush checks (I18N; verify active rules in `qodana.yaml` /
+  `.idea/inspectionProfiles/` before claiming a SafePush inspection blocker—e.g.,
+  the real concern with `catch (Throwable)` / `runCatching` is swallowing
+  `Error` / `ControlFlowException` / `CancellationException` without calling
+  `rethrowControlFlowException(e)`). For IJPL platform modules with
+  `api-dump.txt`, verify against `//tools/apiDump` via Bazel (distinct from
+  Jewel Metalava dumps). Flag `| tee` without `set -o pipefail` / `PIPESTATUS`,
+  confirm guarded checks fail on real violations, verify snapshot Gradle tasks
+  degrade cleanly without signing secrets, and never write `'ready to merge'`
+  while blockers remain.
 - **Artifact hygiene & Java visibility:** Reject `.idea/*`, `$IS_LOCAL_BUILD$`,
   and `testFixtures` in production; pair `@InternalJewelApi`/`@ExperimentalJewelApi`
   with `@ApiStatus.Internal`/`@ApiStatus.Experimental` (Kotlin `internal` alone

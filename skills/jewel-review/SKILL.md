@@ -11,7 +11,7 @@ compatibility: >-
   pioneer CLI, spectre CLI, and PR_ASSET_UPLOAD_TOKEN (or fallback image/video
   hosting).
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
   author: "Sebastiano Poggi"
 ---
 
@@ -83,19 +83,36 @@ end of `§3` before `§5`.
    - Update `master` (and the `android` subrepo if Bazel is needed) against
      upstream mainline.
    - Check out the PR in a sparse Git worktree under `out/worktrees/review-<pr>`
-     (reuse and pull latest PR changes if it already exists).
+     (reuse and pull latest PR changes if it already exists). Resolve the
+     remote matching the PR's target repository (do not assume `origin` on fork
+     setups), and fall back to HTTPS (`git -c
+     url.https://github.com/.insteadOf=git@github.com:` or direct `https://`
+     `pull/<pr>/head`) if SSH signing fails in non-interactive shells.
    - If Bazel builds or tests are needed for an isolated experiment, symlink
-     `android` into `out/worktrees/review-<pr>/android`.
+     `android` into `out/worktrees/review-<pr>/android`. To expand a non-cone
+     sparse checkout when a PR or rebase pulls in another module, append the
+     directory to `$(git rev-parse --git-path info/sparse-checkout)` and run
+     `git sparse-checkout reapply` (never `git sparse-checkout add`). If a
+     broad test target fails Bazel analysis on excluded sparse packages,
+     temporarily isolate a minimal `jps_test` target (restoring `BUILD.bazel`
+     immediately after) or report the exact scope.
 2. **Reviewer identity:**
    - Identify the authenticated reviewer dynamically via `gh api user --jq .login`
-     (never hardcode a username).
+     (never hardcode a username), and fetch the linked YouTrack issue context.
 3. **Re-review & human-reviews check (`gh pr view --json reviews,comments`):**
-   - **Reload skill & references across rounds or restarts:** Whenever resuming
-     a multi-round PR review after new commits, compaction, or a session
-     restart, re-read this `SKILL.md` and active files under `references/` from
-     disk before starting `§1b` so updated rules stay in effect.
-   - **Refresh local checkout first:** Always `git fetch` and update the worktree
-     to the latest PR head before checking whether prior comments were fixed.
+   - **Keep full discipline on every incremental push:** On any multi-round
+     re-review—including short `"new push"` checks, watch-triggered deltas,
+     compactions, or restarts—re-read this `SKILL.md` and active files under
+     `references/` from disk before starting `§1b`, preserve Coordinator
+     boundaries (route source reads to `roles.fast`), and evaluate delta
+     findings for upfront `roles.workhorses` visual repro.
+   - **Refresh local checkout first:** Always fetch the PR head (via `git -C
+     "$WT" fetch <remote> pull/<pr>/head && git -C "$WT" reset --hard
+     FETCH_HEAD` rather than fetching into the checked-out branch ref) before
+     checking whether prior comments were fixed. On force-pushed branches, track
+     progress via `headRefOid` changes and the commit diff against the last
+     reviewed OID (never local `committedDate` vs. `submittedAt`), and never
+     treat `isOutdated: true` after a force-push as proof a thread was fixed.
    - Read the PR description, release notes, human comments, prior reviews, and
      any `PENDING` draft review belonging to the authenticated reviewer. Delete
      outdated pending draft comments that are already fixed, and skip
@@ -153,24 +170,33 @@ end of `§3` before `§5`.
         `git log --oneline $(git merge-base mainline/master HEAD)..mainline/master -- <touched-dirs>`
         plus recent `JEWEL` PRs (`gh pr list --label JEWEL --state closed --limit 40`)
         to catch changes landed after the PR branched.
-     2. **Open sibling / stacked PRs, threads & prior rounds:** Inspect
+     2. **Open/recent sibling PRs, inline threads & prior rounds:** Inspect
         `gh pr list --label JEWEL --state open --json number,title,reviewDecision,files`
-        (highlighting `APPROVED` / ready-to-merge PRs) **and** fetch `reviews`,
-        `reviewThreads`, and `comments` across stacked predecessor PRs, prior
-        review rounds, and up-stack siblings so `roles.fast` deduplicates
-        repeats, surfaces prior stack lessons (e.g., URL path helpers or
-        bounded caches), and flags incomplete Round-2 sibling fixes before `§3`.
+        (highlighting `APPROVED` / ready-to-merge PRs) **and** inspect both
+        stacked predecessors/up-stack siblings and recent open or newly closed
+        same-subsystem/same-author PRs. Because `gh pr view --json
+        reviews,comments` omits **inline diff threads**, also query REST
+        `pulls/<n>/comments` or GraphQL `reviewThreads` so `roles.fast`
+        deduplicates repeats, surfaces prior stack lessons (e.g., URL path
+        helpers or bounded caches), inspects overlapping sibling diffs upfront
+        before `§3`, and filters out bugs already fixed in active sibling PRs
+        before running follow-up audits or Spectre captures.
      - Distinguish **duplicate/conflicting new public APIs** (real API issue)
        from **tests or code matching `master`'s current contract** while an
        unmerged sibling PR plans to change that contract later: report the
        latter strictly as a non-blocking **merge-order coordination FYI** in
        `§2`/FYI (*"whoever merges second updates the expectation"*), never as a
-       broken test or defect on `master`.
+       broken test or defect on `master`. Conversely, **clean git merge !=
+       defect resolved**: when a PR introduces a new file or untouched call
+       site using a pattern fixed in a related PR, a conflict-free merge still
+       leaves the defect live on `master`—keep the finding active and note the
+       merge dependency (*"needs `#NNNN` to land first, then rebase and adopt
+       the same fix"*).
      - **Beyond-parity check *(system-rewrite / migration / parity PRs only)*:**
        Verify baseline Swing/IJPL parity both ways before asking to expand
-       loaders in Round 1. In Round 2+, surface any net-new beyond-parity
-       subsystem upfront in `§2` and link downstream findings to it by topic
-       name (never tally numbers).
+       support across additional backends or inputs in Round 1. In Round 2+,
+       surface any net-new beyond-parity subsystem upfront in `§2` and link
+       downstream findings to it by topic name (never tally numbers).
    - **IJPL / Swing / Metalava lookup:** Fetch matching Swing UI delegates
      (`JBUI`, `LafManagerImpl`), `JewelMavenArtifacts.kt` / `plugin.xml` entries,
      Metalava history, and exact `.bzl` definitions for any touched Starlark
@@ -184,8 +210,9 @@ end of `§3` before `§5`.
      1. **API Shape, Compatibility & Downstream Callers:** Parameter order,
         `*Impl` default-arg ban, `public data class` ban, `DeprecationLevel.HIDDEN`
         vs. visible `@Deprecated`, `@JvmInline value class` /
-        `AbstractMethodError` / `<init>` ABI traps, Metalava/BCV parity,
-        downstream callers, KDoc, Release Notes, and Author-AI Slop audit.
+        `AbstractMethodError` / `<init>` ABI traps, Metalava & `api-dump.txt`
+        parity, downstream callers, KDoc, Release Notes, and Author-AI Slop
+        audit.
      2. **Runtime, Concurrency, Lifecycle & 2nd/3rd-Order Ripples:** Compose
         runtime/effects (`remember`, `LaunchedEffect`, `Modifier.Node`),
         `MutatorMutex`, `combine()` startup stalls, `derivedStateOf` churn,
@@ -200,17 +227,29 @@ end of `§3` before `§5`.
         bans, `JewelMavenArtifacts.kt` / `jpackage` JAR shadowing, `| tee` / CI
         / merge-bot guardrails, vacuous tests, anti-"testing theatre", fixture
         masking, and shared-JVM isolation.
-   - **Ask-on-ambiguity rule:** Actively evaluate API ergonomics, naming, scope
-     pushback, deprecation strategy, visuals, and test-vs-KDoc trade-offs. When
-     intent or trade-offs are ambiguous, never skip the category or guess
-     silently—prepare concrete options and reasoning for the human reviewer to
-     decide in triage.
+   - **Ask-on-ambiguity & hypothesis-check rules:** Actively evaluate API
+     ergonomics, naming, scope pushback, deprecation strategy, visuals, and
+     test-vs-KDoc trade-offs. When intent or trade-offs are ambiguous, never
+     skip the category or guess silently—prepare concrete options and reasoning
+     for the human reviewer to decide in triage. Conversely, before flagging
+     unexpected inverse scaling, guards, or compensating transforms as bugs,
+     reflect on why they exist: form a hypothesis and prove or disprove it
+     against surrounding code, comments, commit history, related PRs, and
+     concrete measurements.
 3. **Mandatory cross-family `roles.frontier_reviewers` filter (`pioneer` CLI):**
    - Pass **100%** of candidate findings through `pioneer` on the latest
      `roles.frontier_reviewers` model from a **distinct model family** than the
      active `roles.bug_hunters` model, defaulting to **`medium`** reasoning effort
      and non-failing providers so multi-file reviews finish reliably without
      exhaustive-effort timeouts.
+   - **Clean-room `pioneer` hygiene:** On sparse/partial-clone worktrees, omit
+     `--git` (and pass `-c commit.gpgsign=false` when building scratch git
+     snapshots); pass directories only to `--allow-read`; place `--report` and
+     `--work-log` in fresh unique temp dirs outside `--source`, `--allow-read`,
+     and agent home dirs; avoid `PR #NNNN` tokens in `--prompt`; scope
+     targeted passes with generous timeouts (`>= 300s`); and auto-retry once
+     after a brief wait on transient `429` (`Resets in 0s.`) before asking the
+     user (preserving the no-silent-model-swap rule).
    - Every surviving `[AI find]` must include a concrete trigger path (never
      trust an unverified custom Bazel/Starlark claim without reading `.bzl`
      source). Downgrade unverified OS/monorepo-only claims to `[Unverified AI
@@ -233,28 +272,33 @@ end of `§3` before `§5`.
      and sibling paths in `HEAD` (hunting for latent same-class bugs and
      synthesizing canonical redesign options) **automatically before pausing at
      `§2`**—never defer the systemic redesign step until the user asks.
-   - **Mandatory redesign counter-check:** Before finalizing or recommending
-     any architectural redesign (whether triggered by a cluster in `§1b` or
-     requested in `§3`/`§5`), run an isolated distinct-family counter-check
-     (e.g., `pioneer` or separate `roles.frontier_reviewers` agent) explicitly
-     tasked with **disproving** the design across ordering, state transitions,
-     edge cases, API compatibility, and lifecycle invariants.
+   - **Mandatory isolated redesign counter-check:** Before finalizing or
+     recommending any architectural redesign (whether triggered by a cluster in
+     `§1b` or requested in `§3`/`§5`), run a **separate, dedicated**
+     distinct-family counter-check (e.g., a standalone `pioneer` or
+     `roles.frontier_reviewers` pass on the written design *after* candidate
+     filtering—never piggybacked onto the initial filter run) explicitly tasked
+     with **disproving** the design across ordering, state transitions, edge
+     cases, API compatibility, and lifecycle invariants.
    - **Clean output only (no code dumps or meta disclaimers):** Verify full
      implementation feasibility internally during the counter-check, fold all
      counter-check corrections straight into one validated design, and pitch a
      concise **high-level architecture + invariant proof** (compact signature
      sketches at most—never multi-viewport full-file patch code, broken
      unedited drafts, internal tracker IDs, or process disclaimers). Consolidate
-     shared-root cluster symptoms as concrete proofs inside **one unified
-     architectural item/thread** rather than inviting piecemeal guards.
-5. **Plain-English translation & pre-flight lint:**
-   - Before `§2`/`§3`, translate every surviving finding into outcome-first
-     plain English (`What` -> `Why` -> `Where`, anchoring non-obvious timing,
-     concurrency, or OS triggers with a concrete real-world scenario upfront)
-     paired with a focused code slice—never paste raw analyzer shorthand or
-     boolean predicates into `§3`, and never strip backticks off real Kotlin
-     identifiers to fake a lower backtick count. Optionally check drafts with
-     `python3 "$SKILL_PATH/scripts/jewel-review-lint.py" --mode triage|comment|spectre`.
+     shared-root cluster symptoms into **one unified architectural item** (and
+     out of the `§2.5` tally count) rather than scattering piecemeal guards.
+5. **Plain-English translation, unbundling & pre-flight lint:**
+   - Before `§2`/`§3`, unbundle distinct issues and consolidate Systemic Cluster
+     members so the `1/N` suspect count never shifts mid-triage. Translate every
+     surviving finding into outcome-first plain English (`What` -> `Why` ->
+     `Where`, anchoring non-obvious timing, concurrency, OS, or
+     compiler/bytecode/CI-check triggers with a concrete mechanism/scenario
+     upfront) paired with a focused code slice—never paste raw analyzer
+     shorthand or boolean predicates into `§3`, and never strip backticks off
+     real Kotlin identifiers to fake a lower backtick count. Check triage drafts
+     by default with `python3 "$SKILL_PATH/scripts/jewel-review-lint.py" --mode
+     triage --file <path>` (or `--stdin`).
 6. **Frontloaded serialized Spectre visual-repro subagent:**
    - For every surviving suspect whose failure changes **rendered pixels**
      (skipping deterministic crashes, thrown exceptions, or mock error-text
@@ -274,12 +318,16 @@ Issue Triage:
 
 1. **PR overview:** What changed, why, affected Jewel modules, change categories,
    and explicit diff scope (including stacked-PR baseline if applicable).
-2. **Relevant PR discussion:** Key human/bot points, whether prior reviewer
-   feedback is addressed, and whether a `PENDING` draft review exists.
+2. **Relevant PR discussion & Round 2+ origin split:** Key human/bot points,
+   whether prior reviewer feedback is addressed, and whether a `PENDING` draft
+   review exists. On Round 2+ re-reviews, group or tag surviving suspects by
+   origin (incomplete prior-round fixes, new regressions in recent commits, vs.
+   pre-existing latent issues).
 3. **Pre-check & CI Blind-Spot Banner:** Deterministic hits from
    `jewel-pr-precheck.py`, CI blind spots (`MavenArtifactsBuilderTest`,
    `JewelMavenArtifacts.kt` / `jpackage`, `| tee`, Ultimate `.agents/`,
-   SafePush I18N / no-`runCatching`, Windows Bazel), and Author-AI Slop signals.
+   SafePush I18N / unguarded `Throwable` catches, Windows Bazel), and Author-AI
+   Slop signals.
 4. **Handbook, `master` drift, sibling PRs & systemic clusters:** Matching
    Swing/IJPL equivalents, Bridge vs. Standalone constraints, intentional
    trade-offs, any **Repeat-Cluster / Systemic Smell** grouping related rounds
@@ -297,14 +345,16 @@ Issue Triage:
 
 - **Record overview decisions first:** Log any decisions settled after `§2` in
   the tally immediately and do not re-raise them as new suspects.
-- **One distinct issue per triage item (ban grab-bag bundling):** You may group
-  identical or near-identical occurrences of the exact same root defect across
-  multiple locations (e.g., all `@AfterAll` hooks calling
+- **One distinct issue per triage item (ban AI-initiated grab-bag bundling):**
+  You may group identical or near-identical occurrences of the exact same root
+  defect across multiple locations (e.g., all `@AfterAll` hooks calling
   `IconLoader.deactivate()`) or shared-root Systemic Cluster symptoms backing
-  one unified architectural redesign (`§1b.4`). **Never** bundle distinct
-  unrelated findings into one grab-bag item, even inside the same file or test
-  suite, and **never** bundle a non-blocking merge-order FYI into a defect item.
-  Split distinct issues so each gets its own anchor and `C`/`F`/`N`/`D`/`Q` call.
+  one unified architectural redesign (`§1b.4`). **Never** let the AI bundle
+  distinct unrelated findings into one grab-bag item, even inside the same file
+  or test suite, and **never** bundle a non-blocking merge-order FYI into a
+  defect item. Split distinct issues upfront so each gets its own anchor and
+  `C`/`F`/`N`/`D`/`Q` call (a human reviewer may still retroactively reclassify
+  or combine related follow-ups).
 - **Never expose internal tally IDs** (`Issue #N`, `Suspect #N`, `comment #7`)
   to the user or in GitHub comments.
 - Surface surviving suspects **one at a time**:
@@ -319,23 +369,27 @@ Issue Triage:
     OS/Windows/monorepo claims.
   - **`Anchor:`** Linkified local worktree file path and exact `nl -ba` line or
     `start_line..line` range. Keep file/line citations strictly on `Anchor:`.
-  - **Behavior & impact (`What` -> `Why` -> `Where`):** Lead with 1–2
+  - **Behavior & impact (`What` -> `Why` -> `Where`):** State causality upfront
+    (**PR regression / bug in new PR code**, **PR edit masking a pre-existing
+    bug/diagnostic**, or **untouched pre-existing bug**), and lead with 1–2
     plain-English sentences on caller/user impact (`<= 3–4` inline backticks per
     prose paragraph or bullet, `0–1` in title—rewrite simply rather than
     stripping backticks off real Kotlin identifiers, never backtick plain
-    numbers/booleans/log levels, zero raw `<svg>`). Ground non-obvious timing, concurrency, or OS
-    triggers in a brief concrete real-world scenario upfront so it does not read
-    like a theoretical edge case. Pair **by default** with a compact fenced
-    `kotlin` slice showing the **exact current PR code** (`Before`) around the
-    causal link—never glue disconnected helpers with `...` where the causal hop
-    disappears (use two tiny labeled sub-slices when cross-file)—and/or
-    Mermaid/Spectre visual (for scaling math, layer chains, or pixel diffs).
-    Whenever also showing a proposed replacement outside `§5`, avoid duplicating
-    two large `Current (PR):` / `Suggested after:` blocks that force a manual
-    spot-the-difference: keep current slices tight (`<= ~6` lines) and use a
-    compact unified ```` ```diff ```` (`-`/`+`) slice for multi-line edits.
-    Embed local Spectre captures inline on their own line with `![alt](path)`,
-    never as a `[file.png](path)` link on `Anchor:`, following
+    numbers/booleans/log levels, zero raw `<svg>`). Ground non-obvious timing,
+    concurrency, OS, or compiler/bytecode/CI-check triggers in a brief concrete
+    scenario upfront so it does not read like a theoretical edge case. Pair **by
+    default** with a compact fenced `kotlin` slice showing the **exact current
+    PR code** (`Before`) around the causal link—never glue disconnected helpers
+    with `...` where the causal hop disappears (use two tiny labeled sub-slices
+    when cross-file)—and/or Mermaid/Spectre visual (for scaling math, layer
+    chains, or pixel diffs). Whenever also showing a proposed replacement
+    outside `§5`, avoid duplicating two large `Current (PR):` / `Suggested
+    after:` blocks that force a manual spot-the-difference: keep current slices
+    tight (`<= ~6` lines) and use a compact unified ```` ```diff ```` (`-`/`+`)
+    slice for multi-line edits. Embed only verified local captures belonging to
+    this item inline on their own line with `![alt](path)` (never keep `§2`
+    fix-verification captures in `§3`, never use `[file.png](path)` links on
+    `Anchor:`, and never embed placeholder upload URLs), following
     [references/review-style.md](references/review-style.md).
   - **Mandatory `Suggested fix`:** Include an explicit **`Suggested fix`** (or
     clearly numbered options when trade-offs exist or a Systemic Cluster
@@ -421,12 +475,15 @@ space) during the review so scope, anchors, and wording stay consistent:
 
 - When the user asks to draft:
 
-  1. **Re-check for new human reviews right before publishing (`gh pr view --json
-    reviews,comments`):** Teammates may have submitted a review while prep or
-    triage was running. Refresh `reviews` and `comments` immediately before
-    creating/updating draft comments; drop any confirmed item already covered
-    without concrete new value (no `+1` echoes), or convert it into a
-    value-adding in-thread reply.
+  1. **Re-check PR head & metadata right before publishing (`gh pr view --json
+    headRefOid,reviews,comments,body,labels,assignees,isDraft`):** Teammates
+    may have commented or the author may have pushed or updated the PR body
+    while prep or triage was running. If `headRefOid` changed, sync the
+    worktree, check the incremental diff, and re-verify diff hunks, `nl -ba`
+    lines, and ```` ```suggestion ```` spans. Drop any confirmed item already
+    covered without concrete new value (no `+1` echoes), convert it into a
+    value-adding in-thread reply, and drop PR-level asks (e.g., placeholders or
+    descriptions) already updated.
   2. Apply [references/review-style.md](references/review-style.md): prefix
      `[AI find]` (or `[Unverified AI find]`, or `[AI+human find]` for joint
      human+AI catches) **when drafting or posting comments to GitHub** whenever
@@ -450,12 +507,19 @@ space) during the review so scope, anchors, and wording stay consistent:
      method to host hotlinkable images or videos onto the PR.
   4. **Merge-bot guardrail:** Never write the literal phrase `'ready to merge'`
      in discussion text while `CHANGES_REQUESTED` or open blockers remain.
-  5. **Zero manual "meat-proxying" — stage everything directly via `gh`:**
-     Never ask the user to copy-paste review comments or thread replies into
-     GitHub's UI. Place actionable fixes (including KDoc requests) inside
-     unresolved inline threads rather than burying them in top-level comments.
-     Stage all inline comments and replies inside the authenticated reviewer's
-     `PENDING` draft review (creating one if absent) and share the link:
+  5. **Zero manual "meat-proxying" — stage or submit directly via `gh`:** Never
+     ask the user to copy-paste review comments or thread replies into GitHub's
+     UI. Place actionable fixes (including KDoc requests) inside unresolved
+     inline threads rather than burying them in top-level comments. Default to
+     staging all inline comments and replies inside the authenticated reviewer's
+     `PENDING` draft review (creating one if absent) and share the link; when the
+     user explicitly asks to request changes or approve directly, submit
+     `REQUEST_CHANGES` / `APPROVE` (still running `§5.1` and `§5.6`, and holding
+     pre-authorized approval if any new regression surfaces). Always pass
+     `--body-file` (or a single-quoted heredoc `<<'EOF'`) for **every** `gh pr
+     review`, `gh pr comment`, and `gh api` mutation—including short
+     approvals—never inline double-quoted `--body "..."` where Markdown
+     backticks trigger shell substitution:
      - **New diff threads:** `gh api graphql` `addPullRequestReviewThread` or
        the REST pull-request draft review API. Leave the top-level `review.body`
        **empty** on `PENDING` reviews (GitHub's UI drops staged `PENDING` review
@@ -463,10 +527,11 @@ space) during the review so scope, anchors, and wording stay consistent:
        reserve `review.body` strictly for non-diff PR asks (release notes,
        reading guide) or a single overarching architectural verdict submitted
        directly via `gh pr review --body-file` (or pasted by the user at UI
-       submit). Note that on fork PRs where the reviewer lacks collaborator
-       permissions, neither `resolveReviewThread` nor `unresolveReviewThread` is
-       permitted—leave already-resolved fixed threads quiet unless an active
-       follow-up is genuinely needed.
+       submit). Leave **all** verified-fixed prior threads quiet (even when
+       unresolved on fork PRs or repos without write access—never post
+       *"verified fixed, please resolve"* noise), check `viewerPermission`
+       before offering thread resolution, and never chain `resolveReviewThread`
+       after `gh pr review --approve` without write permission.
      - **Replies to existing threads:** `gh api graphql`
        `addPullRequestReviewThreadReply(input: { pullRequestReviewId,
        pullRequestReviewThreadId, body })` so replies attach directly inside the
@@ -475,22 +540,33 @@ space) during the review so scope, anchors, and wording stay consistent:
        on fork PRs), start a fresh inline thread referencing the original thread
        so the follow-up stays visible rather than hidden inside a collapsed
        thread.
-     - **Top-level PR comments:** `gh pr comment <number> --body ...` once the
-       user approves publishing.
+     - **Top-level PR comments & follow-up YouTrack issues:** Use `gh pr
+       comment <number> --body-file ...` once the user approves publishing. When
+       spinning deferred review finds into standalone YouTrack tickets, omit
+       unmerged PR numbers, link related issues via issue-relation metadata,
+       and describe rasterization/rendering accurately.
   6. **Pre-post draft lint & `pioneer` workhorse sanity check:** Before handing
-     back the `PENDING` review link for submission, run
-     `jewel-review-lint.py --mode comment` over the staged comments and run a
-     quick `pioneer review` pass on `roles.workhorses` (`--network inference`,
-     writing temporary files outside the repo/worktree) for vibes, clarity,
-     logical contradictions, and cross-comment consistency, fixing any real
-     slips before asking the user to post.
+     back the `PENDING` review link or submitting directly, run
+     `jewel-review-lint.py --mode comment --file <path>` (adding `--ai-find`
+     only where AI attribution applies, or passing `--stdin`) over each staged
+     comment and run a quick `pioneer review` pass on `roles.workhorses`
+     (`--network inference`, writing temporary files outside the repo/worktree
+     and passing settled human `C`/`F`/`N` and attribution overrides) for
+     vibes, clarity, logical contradictions, cross-comment `above`/`below`
+     diff ordering, and consistency, fixing any real slips before asking to
+     post.
 
-- **Follow-up & cleanup:**
+- **Follow-up, push watching & cleanup:**
+  - When asked to watch a reviewed PR for follow-up pushes or rebases, use the
+    harness's scheduled-check/timer mechanism (never `sleep`-loop scripts).
   - When the author pushes updates and the user asks to re-check: verify prior
     comments, inspect the incremental diff for regressions, and if clean and
-    requested, submit approval via `gh pr review <number> --approve`.
+    requested, submit approval via `gh pr review <number> --approve --body-file ...`.
   - Keep generated visual assets (shared glyph packs, repro harnesses, and local
     captures) in a per-PR temp folder outside the git worktree (e.g.,
-    `$TMPDIR/jewel-review-<pr>-visuals`), and remove it—together with
-    `out/worktrees/review-<pr>` and temporary branches/refs—only after the user
-    confirms the review is complete.
+    `$TMPDIR/jewel-review-<pr>-visuals`). On stacked PRs, defer cleanup until
+    the PR rebases onto the predecessor's final approved commit and checks out
+    clean; before removing `out/worktrees/review-<pr>` and temporary
+    branches/refs after review completion, `unlink` any `android` symlink and
+    shut down worktree-scoped Bazel/Gradle daemons (`./bazel.cmd shutdown` /
+    `./gradlew --stop`).

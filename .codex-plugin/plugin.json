@@ -1,6 +1,6 @@
 {
   "name": "jewel-review",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "End-to-end PR review and babysitting workflow for JetBrains Jewel and Jewel-adjacent IntelliJ Platform changes: deterministic diff pre-checks, optional Fast-tier coordinator shell and fact-finding, Bug-hunter thematic sub-reviewers, mandatory cross-family Frontier-reviewer filtering, frontloaded visual reproduction, one-by-one interactive triage, behavior-first GitHub draft publishing, and post-creation PR babysitting.",
   "author": {
     "name": "Sebastiano Poggi",

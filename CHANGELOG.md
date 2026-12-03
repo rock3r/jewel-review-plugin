@@ -3,6 +3,36 @@
 Each release version here matches `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`,
 `skills/jewel-review/SKILL.md`, and `skills/jewel-babysit-pr/SKILL.md`.
 
+## 1.5.0
+
+- **Causality clarity, hypothesis checks & sibling-PR thread coverage (`SKILL.md`, `review-checklist.md`,
+  `review-style.md`):**
+  - Require upfront causality signals on every `§3` item (**PR regression / new-code bug** vs. **PR edit masking a
+    pre-existing bug/diagnostic** vs. **untouched pre-existing bug**), Round 2+ origin splits in `§2`, and surfacing
+    pre-existing wiring omissions inside the PR's target mechanism in `§3` instead of burying them as out-of-scope FYIs.
+  - Added hypothesis-driven verification before flagging surprising inverse scaling, guards, or compensating
+    transforms, plus calling out unexpected/sloppy code directly (such as inline `for` loops inside `@Test` bodies).
+  - Required querying inline `reviewThreads` / `pulls/<n>/comments` across related sibling PRs upfront, inspecting
+    overlapping sibling diffs before `§3`, filtering already-fixed stack items before follow-up captures, and keeping
+    findings active when a clean git merge still leaves a defect live in new or untouched code.
+- **Technical checklist, visual reproduction & publishing fixes (`review-checklist.md`, `spectre-repro.md`,
+  `SKILL.md`):**
+  - Focused API dump checks on Metalava and `//tools/apiDump` via Bazel, exempted `@ApiStatus.Internal` / pre-EAP
+    internal interfaces from compatibility shims, flagged `const val` ABI leakage inside `private`/`internal`
+    `companion object`s, scoped `## Release notes` strictly to Jewel library consumers, generalized Swing↔Compose
+    scaling / `ScaleContext` / live zoom cache checks, and replaced the stale `runCatching` SafePush claim with
+    `rethrowControlFlowException(e)` + active inspection-profile verification.
+  - Triggered visual repros for intentional/ambiguous pixel changes and misrendering tests, allowed isolated
+    off-screen real-pipeline renders for static Swing/Java2D bugs, enforced versioned `-v2.png` filenames, isolated `§2`
+    fix-verification captures from `§3`, and banned placeholder upload URLs in `§3`.
+  - Preserved full reload/Coordinator/visual discipline on `"new push"` and watch-triggered deltas, required
+    `headRefOid` + metadata refreshes in `§5.1`, mandated `--body-file` (or single-quoted heredocs) for all `gh`
+    comments/reviews, silenced handoff noise on verified-fixed threads, separated dedicated redesign counter-checks,
+    and documented sparse-worktree git/Bazel/Pioneer hygiene and daemon-safe cleanup.
+- **Linter & evals (`jewel-review-lint.py`, `evals/evals.json`):**
+  - Aligned `--mode triage` to check `Suggested fix:`/`Suggested options:` prose against the inline backtick budget,
+    rejected placeholder remote media URLs in `§3`, made `--mode triage` linting default, and added Evals #13–#14.
+
 ## 1.4.0
 
 - Added the **`jewel-babysit-pr` skill** (`skills/jewel-babysit-pr/SKILL.md`, `references/ci-and-rebase.md`, and

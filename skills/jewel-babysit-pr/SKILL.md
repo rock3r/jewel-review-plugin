@@ -11,7 +11,7 @@ compatibility: >-
   Requires git, gh CLI (authenticated), and python3. Optional: spectre CLI
   and PR_ASSET_UPLOAD_TOKEN (or fallback image/video hosting).
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
   author: "Sebastiano Poggi"
 ---
 

@@ -9,7 +9,8 @@ these rules strictly so visual repros are fast, honest, and non-disruptive.
 ## 1. When to Trigger (Observable Pixel Impact, Any Severity)
 
 Trigger visual reproduction for **every surviving Pioneer-validated suspect**
-whose failure changes **rendered pixels**, including:
+and **every intentional or ambiguous pixel-rendering change surfaced for
+confirmation** whose behavior alters **rendered pixels**, including:
 
 - Icon or SVG variant fallback, aspect-ratio stretching, rasterization/HiDPI
   (`OBJ_SCALE`) scaling
@@ -17,6 +18,9 @@ whose failure changes **rendered pixels**, including:
 - Colors, LaF fallbacks, `iconTint` leaks, `GrayFilter` / SKSL disabled shaders
 - Typography, RTL / `TextDirection`, popup bounds, borders, or visual states
   (`hover`, `pressed`, `focused`, `selected`, `disabled`)
+- UI or icon tests whose broken setup paints the wrong icon/pixels while
+  assertions still pass (never answer a *"show examples"* question on
+  layout/scaling math with mental arithmetic alone)
 
 **Trigger by observable visual impact—not file location or severity:**
 
@@ -37,10 +41,12 @@ whose failure changes **rendered pixels**, including:
 
 ## 2. Frontloaded Execution & Background Triage Queue
 
-- **Frontload before triage (even after branch rebases):** Run Spectre after
-  Pioneer filtering and **before** `§2`/`§3` starts so triage never stalls
-  between one find and the next—do not skip upfront visual repros merely because
-  a PR rebased onto a newer base commit.
+- **Frontload before triage (even on rebases or incremental pushes):** Run
+  visual repros after Pioneer filtering and **before** `§2`/`§3` starts so
+  triage never stalls between one find and the next—do not skip upfront visual
+  repros after a branch rebase or on short `"new push"` / watch-triggered delta
+  rounds. Before running follow-up captures on a stacked feature, scan active
+  sibling/stack PRs and exclude already-fixed bugs.
 - **One serialized Visual Repro subagent only:** Dispatch **one** serialized
   Visual Repro subagent (`roles.workhorses`, fallback `roles.bug_hunters`) to
   own harness authoring, build/capture, and pixel-vs-caption self-checks
@@ -55,7 +61,8 @@ whose failure changes **rendered pixels**, including:
   without pausing to ask permission first and without building inline in the
   Coordinator, log the tentative call or `Hold pending visual` in `§4`, and
   advance straight to the next triage item. Re-present only those queued items
-  plus verified captures at the end of `§3` before `§5`.
+  plus verified captures at the end of `§3` before `§5` (never carry `§2`
+  fix-verification captures into `§3`).
 - **Ban silent `§5` visual swaps:** Never swap a redone capture silently at `§5`;
   every asset uploaded in `§5` must be shown and confirmed first.
 
@@ -102,13 +109,19 @@ whose failure changes **rendered pixels**, including:
     and verify classpath completeness before running.
   - When passing negative scroll-wheel deltas to `spectre scroll-wheel`, insert
     `--` before negative arguments (e.g., `spectre scroll-wheel "$SID" ... -- -5`).
-- **IDE-only bugs -> genuine in-IDE repro (never Standalone simulation):**
+- **IDE-only & static Java2D/Swing drawing bugs:**
   - For bugs in `ide-laf-bridge`, LaF keys, `patchHiDPI`, `JBUI`, IDE
     popups/tool windows, or IDE settings/filters, **never** simulate in
     `int-ui-standalone`.
-  - Build a small throwaway test plugin / action and use **Spectre's IntelliJ
+  - For live Compose UI, theme switches, animations, and popups/input in IDE,
+    build a small throwaway test plugin / action and use **Spectre's IntelliJ
     support** (`ComposeAutomator.inProcess` or `spectre attach <pid>`) so the
     real IDE LaF, scaling, and Swing interop run.
+  - For purely static Java2D/Swing drawing bugs with no live Compose UI, theme
+    switch, or pointer interaction, the serialized `roles.workhorses` subagent
+    may generate an isolated **off-screen real-pipeline render** (`1x` +
+    nearest-neighbor zoomed cards) executing the actual Swing/icon pipeline,
+    cleaned from tracked files.
 - **Theme matching:**
   - Default to **Light** theme for general repros.
   - **Match the triggering theme(s)** (`Dark`, `Darcula`, `Islands`, `High
@@ -156,8 +169,11 @@ whose failure changes **rendered pixels**, including:
 
 - **During `§3` Issue Triage:** Surface **local** cropped Spectre `.png` /
   `.webp` / `.svg` files inline on their own paragraph using `![alt](path)`—never
-  as `[file.png](path)` links on `Anchor:`—and do not upload anything yet (the
-  user may drop or reframe suspects).
+  as `[file.png](path)` links on `Anchor:` and never using placeholder remote
+  upload URLs—and do not upload anything yet (the user may drop or reframe
+  suspects). Always write regenerated captures to a new versioned filename
+  (`-v2.png`) instead of overwriting a previously shown file so chat UIs never
+  display stale cached images.
 - **During `§5` Draft Publish:** Upload **only confirmed comments' assets** via
   `PR_ASSET_UPLOAD_TOKEN` (`https://static.sebastiano.dev/upload`) as the Jewel
   team standard—or, if `PR_ASSET_UPLOAD_TOKEN` is missing, use *any* available

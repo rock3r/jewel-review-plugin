@@ -391,6 +391,10 @@ PRs, plus severity filters and the 5-point Author-AI Slop audit.
   internal CI lacks JBR), and never ask Compose UI tests to assert `fontSize`
   (unavailable in semantics). Prefer `JewelMarkdownTags` over production
   `testTag` attributes.
+- **Reject test-driven production lifetime widening:** Flag production changes
+  that widen resource or listener lifetimes, introduce polling loops, or retain
+  application-scoped subscriptions solely to accommodate a simplified or
+  headless test instead of fixing the test fixture.
 - **Audit for fixture-masking traps:**
   - Test custom `Layout`s under **unbounded constraints** (`Constraints()`,
     `ComposePanel.preferredSize`) rather than only fixed widths

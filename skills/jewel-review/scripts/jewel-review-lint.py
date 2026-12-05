@@ -74,6 +74,15 @@ DOC_HEDGE_RE = re.compile(
     r"\bor\s+(?:just\s+)?document\s+(?:the|this)\s+(?:bug|limitation|broken|behavior|quirk)\b",
     re.IGNORECASE,
 )
+GRAB_BAG_BUNDLE_RE = re.compile(
+    r"\b(?:"
+    r"(?:minor|small|misc(?:ellaneous)?|assorted|general)\s+(?:polish|clean-?ups|nits)"
+    r"|(?:a\s+(?:few|couple(?:\s+of)?)|several|various|multiple|assorted)\s+"
+    r"(?:[a-z-]+[\s/]+){0,2}(?:(?:polish|clean-?up)\s+items|clean-?ups|nits)"
+    r"|(?:polish|clean-?up)\s+items"
+    r")\b",
+    re.IGNORECASE,
+)
 TALLY_ID_LEAK_RE = re.compile(
     r"\b(?:Issue|Suspect)\s+#\d+[a-z]?\b|\bcomment\s+#\d+\b", re.IGNORECASE
 )
@@ -189,6 +198,7 @@ def lint_triage(
             errors.append(
                 "Place Current/Before and Suggested after code slices in separate explicitly labeled fenced blocks."
             )
+    header_lines: List[str] = []
     prose_lines: List[str] = []
     suggested_lines: List[str] = []
     in_suggested = False
@@ -211,7 +221,10 @@ def lint_triage(
             in_suggested = True
             suggested_lines.append(ln)
             continue
-        if ANCHOR_LINE_RE.match(ln) or SLICE_LABEL_RE.match(ln) or HEADER_RE.match(ln):
+        if HEADER_RE.match(ln):
+            header_lines.append(ln)
+            continue
+        if ANCHOR_LINE_RE.match(ln) or SLICE_LABEL_RE.match(ln):
             continue
         if in_suggested:
             suggested_lines.append(ln)
@@ -219,6 +232,14 @@ def lint_triage(
         prose_lines.append(ln)
     prose_body = "\n".join(prose_lines)
     budget_body = "\n".join(prose_lines + ([""] + suggested_lines if suggested_lines else []))
+    bundle_check_body = "\n".join(
+        header_lines + [ln for ln in prose_lines + suggested_lines if not ln.lstrip().startswith(">")]
+    )
+    if GRAB_BAG_BUNDLE_RE.search(bundle_check_body):
+        errors.append(
+            "Do not bundle distinct fixes as a catch-all 'minor polish' / 'a few cleanup items' grab-bag; "
+            "split each distinct defect or nit (group only identical pattern repeats or unified Systemic Clusters)."
+        )
 
     _check_backtick_budget(budget_body, max_inline_backticks, errors, triage_mode=True)
 
@@ -455,6 +476,64 @@ class LintTests(unittest.TestCase):
             "- **C** — **F** — **N** — **D** — **Q**"
         )
         self.assertEqual([], lint_triage(unified_cluster_triage))
+
+    def test_rejects_grab_bag_bundling_phrases(self) -> None:
+        bad_variants = [
+            ("Minor cleanups in FooTest", "Apply these cleanups."),
+            ("Test naming", "There are a few non-blocking cleanups in this file."),
+            ("Helper formatting", "Fix a couple of minor cleanups in the helper."),
+            ("Test hygiene", "Address these polish/cleanup items together."),
+            ("Style tweaks", "Bundle these misc nits together."),
+        ]
+        for title, body in bad_variants:
+            card = (
+                f"### 3/5 — {title}\n\n"
+                "Anchor: [FooTest.kt](file:///tmp/FooTest.kt#L12)\n\n"
+                f"{body}\n\n"
+                "```kotlin\nval unused = 1\n```\n\n"
+                "Suggested fix: Split or apply the change.\n\n"
+                "**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion"
+            )
+            errs = lint_triage(card)
+            self.assertTrue(any("grab-bag" in e for e in errs), f"Expected grab-bag error for {title!r}/{body!r}, got: {errs}")
+
+        allowed_variants = [
+            (
+                "Missing cleanup in tearDown",
+                "The fixture never restores `JewelFlags` after modifying it, which leaks state across tests.",
+                "JewelFlags.useCustomPopup = true",
+            ),
+            (
+                "Shared JVM test pollution",
+                "Several test cleanup methods call `IconLoader.deactivate()`, poisoning the shared JVM.",
+                "IconLoader.deactivate()",
+            ),
+            (
+                "Popup teardown ordering",
+                "When multiple cleanup hooks run out of order, the popup listener leaks.",
+                "disposeHook()",
+            ),
+            (
+                "Diacritic clipping",
+                "Several Polish diacritics clip at 12sp when line height is fixed.",
+                "Text(text)",
+            ),
+            (
+                "Redundant checks",
+                "Various nit-picking checks duplicate the formatter rule.",
+                "checkStyle()",
+            ),
+        ]
+        for title, body, code in allowed_variants:
+            card = (
+                f"### 3/5 — {title}\n\n"
+                "Anchor: [FooTest.kt](file:///tmp/FooTest.kt#L24)\n\n"
+                f"{body}\n\n"
+                f"```kotlin\n{code}\n```\n\n"
+                "Suggested fix: Fix the single underlying issue.\n\n"
+                "**C**onfirm, Confirm **F**ollow-up, **N**it, **D**rop, **Q**uestion"
+            )
+            self.assertEqual([], lint_triage(card), f"Unexpected error for {body!r}")
 
     def test_comment_and_spectre_checks(self) -> None:
         self.assertTrue(lint_comment("Use <svg><rect/></svg>\n\n[AI find]", expect_ai_find=True))

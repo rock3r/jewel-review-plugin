@@ -11,7 +11,7 @@ compatibility: >-
   pioneer CLI, spectre CLI, and PR_ASSET_UPLOAD_TOKEN (or fallback image/video
   hosting).
 metadata:
-  version: "1.5.0"
+  version: "1.5.1"
   author: "Sebastiano Poggi"
 ---
 
@@ -50,11 +50,11 @@ matching each tier description:
 
 | Manifest Role | Tier Description | Strict Boundary |
 |---|---|---|
-| `roles.fast` — Coordinator / UI Shell *(optional)* | Fast lightweight tier | Setup, precheck, dispatching sub-reviewers and Pioneer, Initial Overview, `C`/`F`/`N`/`D`/`Q` triage, `§5` publishing. **Never read or grep codebase source files inline, and never author repro harnesses or run Gradle/Bazel/Spectre builds inline; route lookups to `roles.fast` and visual repros to one serialized `roles.workhorses` subagent (Coordinator reads only the tally and compact `gh` metadata).** |
+| `roles.fast` — Coordinator / UI Shell *(optional)* | Fast lightweight tier | Setup, precheck, dispatching sub-reviewers and Pioneer, Initial Overview, `C`/`F`/`N`/`D`/`Q` triage, `§5` publishing. **Never read or grep codebase source files inline (`read_file`/`sed`), and never author repro harnesses or run Gradle/Bazel/Spectre builds inline; route source lookups to `roles.fast` and visual repros to one serialized `roles.workhorses` subagent (deterministic `nl -ba` line-number verification on already-known anchors is fine in the Coordinator, alongside reading the tally and compact `gh` metadata).** |
 | `roles.fast` — Exploration & Fact-Finding | Fast lightweight tier | Parallel context gathering (`§1b` lookups plus all `§3` `Q`/free-form codebase questions such as legacy Swing handling). Never use for bug judgment. |
 | `roles.bug_hunters` — Full-Spectrum & 4-Slice Sub-Reviewers | Deep bug-hunting tier | Deep behavioral/dataflow analysis, API/compat critique, Swing parity, test quality, and human-style lenses over the diff and gathered facts. |
 | `roles.frontier_reviewers` — Mandatory Pioneer Filter | Top reasoning tier *(distinct model family from the active `bug_hunters` model)* | Mandatory false-positive filter over **100%** of candidate bugs, repeat-cluster architectural synthesis, and isolated redesign counter-checks before visual repro or triage. Distinct family prevents self-confirmation bias. |
-| `roles.workhorses` — Visual Repro Subagent & Draft Sanity Check | Standard workhorse tier | One serialized subagent (fallback: `roles.bug_hunters`) owning isolated Spectre harness authoring, build/capture, and pixel-vs-caption self-checks (queued sequentially onto that same subagent for `§3` redos); also runs fast pre-post `pioneer` draft sanity checks (`--network inference`) before `§5`. |
+| `roles.workhorses` — Visual Repro Subagent & Draft Sanity Check | Standard workhorse tier | One serialized subagent (fallback: `roles.bug_hunters`) owning isolated Spectre harness authoring, build/capture, and pixel-vs-caption self-checks (queued sequentially onto that same subagent for `§3` redos); also runs fast pre-post `pioneer` draft sanity checks (`--network provider-only`) before `§5`. |
 | `roles.decision_models` — Anti-Slop Prose Gate *(optional)* | Structured classifier / decision tier | Optionally run `publish-spec` (`rock3r/publish-spec`) `scripts/judge-prose.mjs` + `references/prose-calibration.json` on `§3`/`§5` prose. Never use binary AI detectors. |
 
 > **Do not use `roles.cheapest_and_dumb` for code review, fact-finding, or
@@ -114,11 +114,15 @@ end of `§3` before `§5`.
      reviewed OID (never local `committedDate` vs. `submittedAt`), and never
      treat `isOutdated: true` after a force-push as proof a thread was fixed.
    - Read the PR description, release notes, human comments, prior reviews, and
-     any `PENDING` draft review belonging to the authenticated reviewer. Delete
-     outdated pending draft comments that are already fixed, and skip
-     unresolved threads where the author already promised an update (*"give
-     the man time"*). Compare commit/review timestamps using explicit UTC/ISO
-     offsets without hyping unverified sibling PR merge ETAs.
+     any `PENDING` draft review belonging to the authenticated reviewer. Count
+     **prior review rounds touching the same class or state boundary** (feeding
+     into `§1b.4`), and check any previously user-acknowledged non-actionable
+     external blockers or merge-bot dependencies tracked in `§4` (suppressing
+     them from later overviews unless their state changes). Delete outdated
+     pending draft comments that are already fixed, and skip unresolved threads
+     where the author already promised an update (*"give the man time"*).
+     Compare commit/review timestamps using explicit UTC/ISO offsets without
+     hyping unverified sibling PR merge ETAs.
    - **If the authenticated reviewer already reviewed this PR:** First verify
      whether every prior comment was satisfactorily addressed (valid explanation,
      won't-do, or code change). If resolved, scope the pass strictly to new
@@ -148,6 +152,8 @@ end of `§3` before `§5`.
 
      ```bash
      python3 "$SKILL_PATH/scripts/jewel-pr-precheck.py" --base <base-ref> --head HEAD
+     # Or on Round 2+ / rebased incremental diffs:
+     python3 "$SKILL_PATH/scripts/jewel-pr-precheck.py" --diff-file <path>
      ```
 
    - Feed its findings directly into the Initial Overview (`§2`) and the
@@ -190,17 +196,21 @@ end of `§3` before `§5`.
        defect resolved**: when a PR introduces a new file or untouched call
        site using a pattern fixed in a related PR, a conflict-free merge still
        leaves the defect live on `master`—keep the finding active and note the
-       merge dependency (*"needs `#NNNN` to land first, then rebase and adopt
+       merge dependency (*"needs #NNNN to land first, then rebase and adopt
        the same fix"*).
      - **Beyond-parity check *(system-rewrite / migration / parity PRs only)*:**
        Verify baseline Swing/IJPL parity both ways before asking to expand
        support across additional backends or inputs in Round 1. In Round 2+,
        surface any net-new beyond-parity subsystem upfront in `§2` and link
        downstream findings to it by topic name (never tally numbers).
-   - **IJPL / Swing / Metalava lookup:** Fetch matching Swing UI delegates
-     (`JBUI`, `LafManagerImpl`), `JewelMavenArtifacts.kt` / `plugin.xml` entries,
-     Metalava history, and exact `.bzl` definitions for any touched Starlark
-     rule (never guess IJPL custom Starlark behavior).
+   - **IJPL / Swing / Metalava lookup & upfront fact resolution:** Fetch
+     matching Swing UI delegates (`JBUI`, `LafManagerImpl`),
+     `JewelMavenArtifacts.kt` / `plugin.xml` entries, Metalava history, and
+     exact `.bzl` definitions for any touched Starlark rule (never guess IJPL
+     custom Starlark behavior). Resolve all verifiable factual lookups (exact
+     symbol or parameter names, git history, prior PR/commit claims) upfront
+     in `roles.fast`—never leave verifiable facts as open asks for the user
+     in `§3` or the author in `§5`.
 2. **`roles.bug_hunters` full-spectrum critique:**
    - Evaluate the scoped diff, pre-check output, and gathered facts against
      [references/review-checklist.md](references/review-checklist.md).
@@ -229,45 +239,52 @@ end of `§3` before `§5`.
         masking, and shared-JVM isolation.
    - **Ask-on-ambiguity & hypothesis-check rules:** Actively evaluate API
      ergonomics, naming, scope pushback, deprecation strategy, visuals, and
-     test-vs-KDoc trade-offs. When intent or trade-offs are ambiguous, never
-     skip the category or guess silently—prepare concrete options and reasoning
-     for the human reviewer to decide in triage. Conversely, before flagging
-     unexpected inverse scaling, guards, or compensating transforms as bugs,
-     reflect on why they exist: form a hypothesis and prove or disprove it
-     against surrounding code, comments, commit history, related PRs, and
-     concrete measurements.
+     test-vs-KDoc trade-offs. When design intent or trade-offs are ambiguous,
+     never skip the category or guess silently—prepare concrete options and
+     reasoning for the human reviewer to decide in triage (never leave
+     verifiable codebase or git facts as open questions for the user or author).
+     Conversely, before flagging unexpected inverse scaling, guards, or
+     compensating transforms as bugs, reflect on why they exist: form a
+     hypothesis and prove or disprove it against surrounding code, comments,
+     commit history, related PRs, and concrete measurements.
 3. **Mandatory cross-family `roles.frontier_reviewers` filter (`pioneer` CLI):**
    - Pass **100%** of candidate findings through `pioneer` on the latest
      `roles.frontier_reviewers` model from a **distinct model family** than the
      active `roles.bug_hunters` model, defaulting to **`medium`** reasoning effort
      and non-failing providers so multi-file reviews finish reliably without
      exhaustive-effort timeouts.
-   - **Clean-room `pioneer` hygiene:** On sparse/partial-clone worktrees, omit
-     `--git` (and pass `-c commit.gpgsign=false` when building scratch git
-     snapshots); pass directories only to `--allow-read`; place `--report` and
-     `--work-log` in fresh unique temp dirs outside `--source`, `--allow-read`,
-     and agent home dirs; avoid `PR #NNNN` tokens in `--prompt`; scope
-     targeted passes with generous timeouts (`>= 300s`); and auto-retry once
-     after a brief wait on transient `429` (`Resets in 0s.`) before asking the
-     user (preserving the no-silent-model-swap rule).
+   - **Clean-room `pioneer` hygiene:** Always use `--network provider-only` when
+     passing `--network` (accepted values: `full|public|provider-only`). On
+     sparse/partial-clone worktrees, omit `--git` (and pass
+     `-c commit.gpgsign=false` when building scratch git snapshots); pass
+     directories only to `--allow-read`; allocate **fresh unique `--report`
+     and `--work-log` temp paths on every run and every retry** (outside
+     `--source`, `--allow-read`, and agent home dirs); include an explicit
+     **read-only static-inspection rule in `--prompt` forbidding
+     Gradle/Bazel/test-runner commands or repo-wide searches inside the
+     sandbox**; avoid `PR #NNNN` tokens in `--prompt`; scope targeted passes
+     with `>= 300000` ms (`>= 300s`) timeouts; and auto-retry once after a brief wait on transient
+     `429` (`Resets in 0s.`) before asking the user (preserving the
+     no-silent-model-swap rule).
    - Every surviving `[AI find]` must include a concrete trigger path (never
      trust an unverified custom Bazel/Starlark claim without reading `.bzl`
      source). Downgrade unverified OS/monorepo-only claims to `[Unverified AI
      find]` and state what was not checked.
    - Group only exact mechanical repeats of the exact same pattern (e.g.,
      identical cleanup or annotation omissions across siblings); never bundle
-     unrelated cleanups across files into a single grab-bag note.
+     unrelated cleanups—even within one file—into a single grab-bag note.
    - **Reproducibility Drop Filter:** Drop non-critical suspects that cannot be
      reasonably reproduced with realistic caller or user inputs—for instance,
      findings requiring artificial thread-race hooks, injected sleeps, or
      nonsensical invalid arguments—unless the bug can cause data loss, security
      exposure, or a plausible production failure.
 4. **Systemic cluster redesign & adversarial counter-check *(before `§2`)*:**
-   - **Repeat-cluster / whack-a-mole tripwire:** After cross-referencing prior
-     review rounds (`§1b.1`) and surviving candidates, flag a **Systemic
-     Cluster** whenever `>= 2` rounds patch edge cases on the same class or
-     state boundary, `2+` findings stem from one invariant, or proposed fixes
-     keep layering compensatory special-case flags/branches.
+   - **Repeat-cluster / whack-a-mole tripwire:** Count **prior rounds touching
+     the same class or state boundary** (`§1.3` / `§1b.1`) alongside surviving
+     candidates, and flag a **Systemic Cluster** whenever `>= 2` rounds patch
+     edge cases on the same class or state boundary, `2+` findings stem from
+     one invariant, or proposed fixes keep layering compensatory special-case
+     flags/branches.
    - Trace the whole mechanism end-to-end across call orders, edge interactions,
      and sibling paths in `HEAD` (hunting for latent same-class bugs and
      synthesizing canonical redesign options) **automatically before pausing at
@@ -289,8 +306,11 @@ end of `§3` before `§5`.
      shared-root cluster symptoms into **one unified architectural item** (and
      out of the `§2.5` tally count) rather than scattering piecemeal guards.
 5. **Plain-English translation, unbundling & pre-flight lint:**
-   - Before `§2`/`§3`, unbundle distinct issues and consolidate Systemic Cluster
-     members so the `1/N` suspect count never shifts mid-triage. Translate every
+   - Before `§2`/`§3`, unbundle distinct issues—explicitly banning catch-all
+     `"minor polish"` or `"a few cleanups"` items even within one file (split
+     every distinct defect or nit unless it is an identical pattern repeat or
+     unified Systemic Cluster)—and consolidate Systemic Cluster members so the
+     `1/N` suspect count never shifts mid-triage. Translate every
      surviving finding into outcome-first plain English (`What` -> `Why` ->
      `Where`, anchoring non-obvious timing, concurrency, OS, or
      compiler/bytecode/CI-check triggers with a concrete mechanism/scenario
@@ -320,9 +340,11 @@ Issue Triage:
    and explicit diff scope (including stacked-PR baseline if applicable).
 2. **Relevant PR discussion & Round 2+ origin split:** Key human/bot points,
    whether prior reviewer feedback is addressed, and whether a `PENDING` draft
-   review exists. On Round 2+ re-reviews, group or tag surviving suspects by
-   origin (incomplete prior-round fixes, new regressions in recent commits, vs.
-   pre-existing latent issues).
+   review exists. On Round 2+ re-reviews, render the origin split strictly as a
+   **1-line count/topic tally** (e.g., incomplete prior-round fixes, new
+   regressions in recent commits, vs. pre-existing latent issues)—never dump a
+   full numbered list of findings, severity badges, `[AI find]` tags, or
+   per-bug explanations inside `§2`.
 3. **Pre-check & CI Blind-Spot Banner:** Deterministic hits from
    `jewel-pr-precheck.py`, CI blind spots (`MavenArtifactsBuilderTest`,
    `JewelMavenArtifacts.kt` / `jpackage`, `| tee`, Ultimate `.agents/`,
@@ -334,10 +356,14 @@ Issue Triage:
    or candidates sharing one root flaw, and relevant hits from the upfront
    `merge-base..master` drift + open/`APPROVED` sibling PR scan (separating real
    duplicate/API conflicts from non-blocking **merge-order coordination FYIs**).
+   Once the user confirms an external blocker or merge-bot dependency is
+   non-actionable (`§4`), suppress it from subsequent round overviews unless its
+   state changes (e.g., merged -> ready to rebase, or CI broke).
 5. **Next-step prompt:** State how many validated suspects (and verified
    Spectre captures) are ready for one-by-one triage and pause for the user.
-   **Never offer to skip `§3` triage whenever `>= 1` validated suspect remains**
-   unless the user explicitly asks to skip.
+   Whenever `>= 1` validated suspect remains, **never offer to skip `§3` triage
+   and never offer `"batch them?"` or `"handle them together?"`** unless the
+   user explicitly asks to skip or batch.
 
 ---
 
@@ -345,16 +371,17 @@ Issue Triage:
 
 - **Record overview decisions first:** Log any decisions settled after `§2` in
   the tally immediately and do not re-raise them as new suspects.
-- **One distinct issue per triage item (ban AI-initiated grab-bag bundling):**
-  You may group identical or near-identical occurrences of the exact same root
-  defect across multiple locations (e.g., all `@AfterAll` hooks calling
-  `IconLoader.deactivate()`) or shared-root Systemic Cluster symptoms backing
-  one unified architectural redesign (`§1b.4`). **Never** let the AI bundle
-  distinct unrelated findings into one grab-bag item, even inside the same file
-  or test suite, and **never** bundle a non-blocking merge-order FYI into a
-  defect item. Split distinct issues upfront so each gets its own anchor and
-  `C`/`F`/`N`/`D`/`Q` call (a human reviewer may still retroactively reclassify
-  or combine related follow-ups).
+- **One distinct issue per triage item (ban catch-all `"minor polish"` &
+  grab-bag bundling):** You may group identical or near-identical occurrences of
+  the exact same root defect across multiple locations (e.g., all `@AfterAll`
+  hooks calling `IconLoader.deactivate()`) or shared-root Systemic Cluster
+  symptoms backing one unified architectural redesign (`§1b.4`). **Never**
+  bundle distinct defects or nits into catch-all `"minor polish"` / `"a few
+  cleanups"` items—even inside the same file or test suite—and **never** bundle
+  a non-blocking merge-order FYI into a defect item. Split every distinct
+  defect/nit upfront so each gets its own anchor and `C`/`F`/`N`/`D`/`Q` call
+  (a human reviewer may still retroactively reclassify or combine related
+  follow-ups).
 - **Never expose internal tally IDs** (`Issue #N`, `Suspect #N`, `comment #7`)
   to the user or in GitHub comments.
 - Surface surviving suspects **one at a time**:
@@ -375,7 +402,8 @@ Issue Triage:
     plain-English sentences on caller/user impact (`<= 3–4` inline backticks per
     prose paragraph or bullet, `0–1` in title—rewrite simply rather than
     stripping backticks off real Kotlin identifiers, never backtick plain
-    numbers/booleans/log levels, zero raw `<svg>`). Ground non-obvious timing,
+    numbers, booleans, log levels, release versions, issue IDs, PR numbers, or
+    commit hashes, zero raw `<svg>`). Ground non-obvious timing,
     concurrency, OS, or compiler/bytecode/CI-check triggers in a brief concrete
     scenario upfront so it does not read like a theoretical edge case. Pair **by
     default** with a compact fenced `kotlin` slice showing the **exact current
@@ -391,14 +419,17 @@ Issue Triage:
     fix-verification captures in `§3`, never use `[file.png](path)` links on
     `Anchor:`, and never embed placeholder upload URLs), following
     [references/review-style.md](references/review-style.md).
-  - **Mandatory `Suggested fix`:** Include an explicit **`Suggested fix`** (or
-    clearly numbered options when trade-offs exist or a Systemic Cluster
-    fired—matching the stated count cleanly), prepared upfront before `§2`/`§3`
-    starts and presented at a high level with invariant proof when proposing an
-    architectural redesign (never pages of full-file patch code). Never offer
-    *"or document the broken behavior/limitation"* as an escape-hatch
-    alternative unless an upstream or intentional API constraint genuinely
-    blocks fixing it.
+  - **Mandatory `Suggested fix`:** Propose the **single best `Suggested fix`**
+    directly (the option closest to production behavior with the fewest side
+    effects) instead of padding a clear fix with fragile, timing-coupled
+    fallbacks (e.g., *"A, or advance clock..."*). Reserve numbered
+    **`Suggested options`** strictly for genuine design/scope trade-offs or
+    Systemic Clusters (matching the stated count cleanly), prepared upfront
+    before `§2`/`§3` starts and presented at a high level with invariant proof
+    when proposing an architectural redesign (never pages of full-file patch
+    code). Never offer *"or document the broken behavior/limitation"* as an
+    escape-hatch alternative unless an upstream or intentional API constraint
+    genuinely blocks fixing it.
 - **At the end of `§3` (before `§5`):** Re-present only items whose missing or
   redone Spectre visuals ran asynchronously in the background, together with
   their verified captures, so the user confirms every visual before `§5`.
@@ -463,6 +494,7 @@ space) during the review so scope, anchors, and wording stay consistent:
 - Local Spectre media (upload at §5):
 
 ## Under investigation
+## Acknowledged external blockers (suppress until state changes)
 ## FYI / follow-up (not PR comments)
 ## Dropped suspects
 ```
@@ -480,7 +512,9 @@ space) during the review so scope, anchors, and wording stay consistent:
     may have commented or the author may have pushed or updated the PR body
     while prep or triage was running. If `headRefOid` changed, sync the
     worktree, check the incremental diff, and re-verify diff hunks, `nl -ba`
-    lines, and ```` ```suggestion ```` spans. Drop any confirmed item already
+    lines (deterministic `nl -ba` anchor checks are fine in the Coordinator;
+    keep source reading/inspection in `roles.fast`), and ```` ```suggestion ````
+    spans. Drop any confirmed item already
     covered without concrete new value (no `+1` echoes), convert it into a
     value-adding in-thread reply, and drop PR-level asks (e.g., placeholders or
     descriptions) already updated.
@@ -527,7 +561,13 @@ space) during the review so scope, anchors, and wording stay consistent:
        reserve `review.body` strictly for non-diff PR asks (release notes,
        reading guide) or a single overarching architectural verdict submitted
        directly via `gh pr review --body-file` (or pasted by the user at UI
-       submit). Leave **all** verified-fixed prior threads quiet (even when
+       submit). On multi-round `REQUEST_CHANGES` / `COMMENT` submissions, never
+       pad `review.body` with unrequested *"previous-round fixes look clean"*
+       recaps; whenever giving the user pasteable `review.body` text to copy
+       into GitHub, always wrap it in a fenced ```` ```markdown ```` code block
+       (never a `>` blockquote or plain prose) so it has a copy button and
+       preserves backticks verbatim. Leave **all** verified-fixed prior threads
+       quiet (even when
        unresolved on fork PRs or repos without write access—never post
        *"verified fixed, please resolve"* noise), check `viewerPermission`
        before offering thread resolution, and never chain `resolveReviewThread`
@@ -550,15 +590,21 @@ space) during the review so scope, anchors, and wording stay consistent:
      `jewel-review-lint.py --mode comment --file <path>` (adding `--ai-find`
      only where AI attribution applies, or passing `--stdin`) over each staged
      comment and run a quick `pioneer review` pass on `roles.workhorses`
-     (`--network inference`, writing temporary files outside the repo/worktree
-     and passing settled human `C`/`F`/`N` and attribution overrides) for
-     vibes, clarity, logical contradictions, cross-comment `above`/`below`
-     diff ordering, and consistency, fixing any real slips before asking to
-     post.
+     (`--network provider-only`, fresh unique `--work-log`/`--report` paths on
+     every run and retry outside the repo/worktree, `>= 300000` ms / `>= 300s`
+     timeout for multi-comment sanity checks, an explicit read-only
+     static-inspection prompt forbidding Gradle/Bazel/test-runner commands or
+     repo-wide searches inside the sandbox, and settled human `C`/`F`/`N` and
+     attribution overrides) for vibes, clarity, logical contradictions,
+     cross-comment `above`/`below` diff ordering, and consistency, fixing any
+     real slips before asking to post.
 
 - **Follow-up, push watching & cleanup:**
   - When asked to watch a reviewed PR for follow-up pushes or rebases, use the
     harness's scheduled-check/timer mechanism (never `sleep`-loop scripts).
+    Keep scheduled watch ticks **strictly silent on no-op polls**; notify the
+    user only when `headRefOid`, review/merge state, or thread activity changes
+    (or if a watch check fails or expires).
   - When the author pushes updates and the user asks to re-check: verify prior
     comments, inspect the incremental diff for regressions, and if clean and
     requested, submit approval via `gh pr review <number> --approve --body-file ...`.

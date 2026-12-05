@@ -129,11 +129,14 @@ Apply **`What` (outcome first) -> `Why` -> `Where` (compact code slice)** to
   so they never sound opaque (*"breaks `<check>`"* must briefly explain why the
   code triggers the check and what mismatch CI reports). Keep inline backticks
   to **`<= 3–4` spans per prose paragraph or bullet** and **`0–1` in the
-  title** by splitting dense bullets into short 1–2-symbol sentences and moving
-  multi-symbol details into code blocks—**never strip backticks off real Kotlin
-  identifiers just to beat the counter**, and **never wrap plain numbers
-  (`20x20`), booleans, or log levels in backticks**. Never paste raw analyzer
-  booleans or 10-identifier call chains into prose.
+  title**: keep Paragraph 1 to a short 1–2 sentence outcome (`<= 2` symbols),
+  move multi-symbol mechanics into Paragraph 2 or a code block, and split dense
+  condensed `§5` drafts into 2–3-backtick sentences or paragraphs so every
+  paragraph stays under the 4-backtick cap. **Never strip backticks off real
+  Kotlin identifiers just to beat the counter**, and **never wrap plain numbers
+  (`20x20`), booleans, log levels, release versions (`v0.31`), issue IDs
+  (`JEWEL-1000`), PR numbers (`#3215`), or commit hashes in backticks**. Never
+  paste raw analyzer booleans or 10-identifier call chains into prose.
 - **Keep file/line references on `Anchor:` only:** Do not litter prose with
   inline `:line` citations.
 - **Triage (`§3`) vs. GitHub (`§5`) code blocks:**
@@ -296,7 +299,11 @@ verbatim for ```` ```suggestion ```` blocks:
    - Reserve top-level `review.body` strictly for PR-level non-diff asks
      (release-notes fixes, reading guide) or a single consolidated overarching
      architectural verdict submitted via CLI `gh pr review --body-file` (or
-     pasted by the user on submit).
+     pasted by the user on submit). On multi-round `REQUEST_CHANGES` / `COMMENT`
+     submissions, never pad `review.body` with unrequested *"previous-round
+     fixes look clean"* recaps, and always wrap user-pasteable `review.body`
+     text in a fenced ```` ```markdown ```` code block (never a `>` blockquote
+     or plain prose).
 4. **Verify against numbered source, diff hunks, cross-comment order & out-of-diff fallback:**
    - Check exact line numbers with `nl -ba <file>` on the PR head commit—never
      estimate from diff hunk headers.

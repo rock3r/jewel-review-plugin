@@ -3,6 +3,31 @@
 Each release version here matches `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`,
 `skills/jewel-review/SKILL.md`, and `skills/jewel-babysit-pr/SKILL.md`.
 
+## 1.5.1
+
+- **Hardened `§2` / `§3` discipline & repeat-round triage (`SKILL.md`):**
+  - Restricted the Round 2+ origin split (`§2.2`) to a 1-line count/topic tally and forbade `"batch them?"` /
+    `"handle them together?"` offers in `§2` when validated suspects remain.
+  - Added `§4` tracking for acknowledged non-actionable external/merge-bot blockers (suppressing repeat reminders
+    until state changes) and counted prior rounds touching the same class in `§1.3`/`§1b.4` to trigger Systemic
+    Cluster redesigns upfront.
+  - Required resolving verifiable repo/git facts upfront via `roles.fast`, banned catch-all `"minor polish"`/`"a few
+    cleanups"` bundling even within one file, required proposing the single best fix directly when no real design
+    trade-off exists, documented `jewel-pr-precheck.py --diff-file <path>`, clarified inline `nl -ba` anchor checks
+    vs. delegated source reads, and mandated silent no-op ticks on scheduled watch checks.
+- **CLI, prose & test checklist fixes (`SKILL.md`, `review-style.md`, `review-checklist.md`, `spectre-repro.md`):**
+  - Replaced invalid `--network inference` with `--network provider-only` (`SKILL.md`, `README.md`), required unique
+    retry `--work-log`/`--report` paths and `>= 300s` workhorse timeouts, and required read-only sandbox prompts
+    forbidding Gradle/Bazel/test runs inside isolated reviews.
+  - Kept release versions, issue IDs, PR numbers, and commit hashes unbackticked in prose, advised short 1–2-sentence
+    opening paragraphs to avoid 4-backtick churn, banned unrequested *"previous fixes look clean"* `review.body` recaps,
+    and required fenced ```` ```markdown ```` blocks for pasteable `review.body` text.
+  - Flagged production changes that widen resource/listener lifetimes solely for simplified tests (`review-checklist.md`
+    §7) and clarified paused-clock/animated WebP captures vs. deterministic layout proof for dynamic 1-frame layout bugs
+    (`spectre-repro.md` §1).
+- **Linter & evals (`jewel-review-lint.py`, `evals/evals.json`):**
+  - Added `GRAB_BAG_BUNDLE_RE` in `--mode triage` (with positive and negative self-tests) and Eval #15.
+
 ## 1.5.0
 
 - **Causality clarity, hypothesis checks & sibling-PR thread coverage (`SKILL.md`, `review-checklist.md`,

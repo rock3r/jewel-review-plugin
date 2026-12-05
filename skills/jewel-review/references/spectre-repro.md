@@ -21,6 +21,8 @@ confirmation** whose behavior alters **rendered pixels**, including:
 - UI or icon tests whose broken setup paints the wrong icon/pixels while
   assertions still pass (never answer a *"show examples"* question on
   layout/scaling math with mental arithmetic alone)
+- Dynamic 1-frame, animation, or resize-drag layout bugs when visible layout
+  artifacts occur (capture via paused-clock frame comparison or animated WebP)
 
 **Trigger by observable visual impact—not file location or severity:**
 
@@ -36,6 +38,9 @@ confirmation** whose behavior alters **rendered pixels**, including:
   (`IllegalArgumentException`, `NPE`), or backend logic failures that do not
   render misaligned/wrong pixels—screenshots of mock error boxes add noise where a
   unit test or focused code slice is clearer.
+- Skip Spectre on dynamic layout bugs **only** when a deterministic layout or
+  paused-clock test already proves exact bounds without needing visual
+  inspection, and state that explicitly.
 
 ---
 

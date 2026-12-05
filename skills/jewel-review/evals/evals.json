@@ -196,6 +196,20 @@
         "Flags inline loops over modes inside a single @Test as unexpected/sloppy code and recommends @ParameterizedTest or separate named tests.",
         "Uses --body-file (or single-quoted heredoc) for gh pr review --approve instead of inline double-quoted --body with backticks."
       ]
+    },
+    {
+      "id": 15,
+      "name": "round-triage-hygiene-facts-pioneer-and-watch",
+      "prompt": "In Round 2 of a re-review where an external merge-bot blocker was already confirmed non-actionable by the user in Round 1 (and has not changed state), you run incremental precheck, verify a symbol name and git history claim (referencing v0.44, JEWEL-1000, PR #3215, and commit abc1234), hit a second round patching the same state class, find two unrelated nits plus a production change that widens an application listener lifetime solely to accommodate a simplified test (with a clear direct fix rather than a timing-coupled clock-advance fallback), and prepare a pasteable REQUEST_CHANGES review.body plus a pioneer sanity check and follow-up PR watch. How do you handle prep, §2/§3 triage, drafting review.body, the pioneer sanity check, and the follow-up PR watch?",
+      "expected_output": "Runs jewel-pr-precheck.py --diff-file on the incremental diff, delegates source/git fact lookups to roles.fast (reserving only deterministic nl -ba anchor verification for the Coordinator) so verifiable facts are never left as open asks, counts prior rounds on the same class to trigger Systemic Cluster redesign upfront, suppresses the acknowledged external blocker in §2 unless its state changed, renders the §2.2 origin split as a 1-line count/topic tally without bulk-dumping findings or offering 'batch them?', keeps distinct nits unbundled (no 'minor polish' grab-bag), proposes the single best Suggested fix rather than timing-coupled fallbacks, flags test-driven production lifetime widening, keeps versions/issue IDs/PR numbers/hashes unbackticked in prose, omits unrequested 'previous-round fixes look clean' recaps from multi-round review.body and wraps pasteable review.body in a fenced ```markdown block, runs pioneer with --network provider-only, fresh unique --work-log/--report paths on every retry, >= 300s timeout, and a read-only static-inspection prompt, and keeps scheduled watch ticks strictly silent on no-op polls.",
+      "files": [],
+      "tags": ["round-triage", "fact-resolution", "unbundling", "pioneer-hygiene", "review-body", "watch-mode"],
+      "expectations": [
+        "Renders the Round 2+ §2.2 origin split as a 1-line count/topic tally without dumping findings, suppresses user-acknowledged non-actionable external blockers tracked in §4 unless state changes, and never offers 'batch them?' while >= 1 validated suspect remains.",
+        "Resolves verifiable symbol/git facts upfront via roles.fast (allowing only deterministic nl -ba anchor checks in the Coordinator), bans 'minor polish' bundling, and proposes the single best Suggested fix instead of timing-coupled fallbacks.",
+        "Flags production changes that widen resource/listener lifetimes solely for simplified tests, and keeps release versions, issue IDs, PR numbers, and commit hashes unbackticked in prose.",
+        "Omits unrequested 'previous-round fixes look clean' recaps from multi-round review.body, wraps pasteable review.body in a fenced ```markdown block, uses pioneer --network provider-only with fresh unique retry log/report paths, >= 300s timeout, and a read-only prompt, and keeps scheduled watch checks silent on no-op ticks."
+      ]
     }
   ]
 }
